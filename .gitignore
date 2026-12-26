@@ -1,0 +1,5 @@
+artifacts/
+pkgroot/
+*.part
+Thumbs.db
+.DS_Store

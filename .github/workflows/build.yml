@@ -1,0 +1,251 @@
+name: Build FFmpeg (Native Windows LLVM)
+
+on:
+  push:
+    branches: [master, main]
+    tags: ['v*', 'release-*']
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+  pull_request:
+    branches: [master, main]
+  schedule:
+    # Daily build; adjust the minute/hour if forking so upstream infrastructure is not hit in lockstep.
+    - cron: '37 4 * * *'
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Publish to GitHub Releases on success'
+        type: boolean
+        default: true
+        required: false
+      variant:
+        description: 'Build only one variant (empty = matrix: gpl, gpl-shared, lgpl, lgpl-shared, gpl-shared for 9.1, etc.)'
+        type: choice
+        options:
+          - ''
+          - gpl
+          - gpl-shared
+          - lgpl
+          - lgpl-shared
+          - nonfree
+          - nonfree-shared
+        default: ''
+      branch:
+        description: 'FFmpeg branch or tag to build when overriding (default: master)'
+        type: string
+        default: 'master'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  MSYS2_ARG_CONV_EXCL: '*'
+  PYTHONUTF8: '1'
+
+jobs:
+  plan:
+    name: Plan build matrix
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set.outputs.matrix }}
+    steps:
+      - id: set
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          IN_VARIANT: ${{ inputs.variant }}
+          IN_BRANCH: ${{ inputs.branch }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == "workflow_dispatch" && -n "$IN_VARIANT" ]]; then
+            mat=$(jq -cn --arg v "$IN_VARIANT" --arg b "${IN_BRANCH:-master}" '[{variant:$v, branch:$b}]')
+          elif [[ "$EVENT" == "push" || "$EVENT" == "pull_request" ]]; then
+            mat='[{"variant":"gpl","branch":"master"},{"variant":"lgpl","branch":"master"}]'
+          else
+            mat='[
+              {"variant":"gpl","branch":"master"},
+              {"variant":"gpl-shared","branch":"master"},
+              {"variant":"lgpl","branch":"master"},
+              {"variant":"lgpl-shared","branch":"master"},
+              {"variant":"gpl","branch":"release/9.1"},
+              {"variant":"gpl-shared","branch":"release/9.1"},
+              {"variant":"gpl","branch":"release/8.1"}
+            ]'
+          fi
+          echo "matrix=$mat" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: win64 ${{ matrix.variant }} (${{ matrix.branch }})
+    needs: plan
+    runs-on: windows-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Prepare workspace and source cache
+        shell: pwsh
+        run: |
+          git config --global core.longpaths true
+          New-Item -ItemType Directory -Force 'C:\wf\cache\dl' | Out-Null
+          Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1 -ErrorAction SilentlyContinue
+
+      - name: Cache downloaded tarballs
+        uses: actions/cache@v6
+        with:
+          path: C:/wf/cache/dl
+          key: wf-src-${{ matrix.variant }}-${{ matrix.branch }}-v1-${{ hashFiles('build/deps.psd1', 'build/*.ps1') }}
+          restore-keys: |
+            wf-src-${{ matrix.variant }}-${{ matrix.branch }}-v1-
+
+      - name: Compute slug
+        id: slug
+        shell: pwsh
+        run: |
+          $b = '${{ matrix.branch }}' -replace '/', '-'
+          "name=${{ matrix.variant }}-$b" >> $env:GITHUB_OUTPUT
+
+      - name: Build FFmpeg natively (LLVM + MSVC CRT + Windows SDK, no MSYS2/MinGW/cross)
+        shell: pwsh
+        run: |
+          ./build/build.ps1 --variant '${{ matrix.variant }}' --branch '${{ matrix.branch }}' --root 'C:\wf' --pkg-format 7z
+
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-${{ matrix.variant }}-${{ steps.slug.outputs.name }}
+          path: |
+            C:/wf/logs/*.log
+            C:/wf/src/ffmpeg/ffbuild/config.log
+          if-no-files-found: ignore
+
+      - name: Upload build artifacts
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: wf-artifact-${{ steps.slug.outputs.name }}
+          overwrite: true
+          path: |
+            C:/wf/artifacts/*.7z
+            C:/wf/artifacts/*.manifest.json
+          compression-level: 0
+
+  release:
+    name: Publish GitHub release
+    if: ${{ !cancelled() && needs.build.result == 'success' && (github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && (inputs.release == true || inputs.release == 'true'))) }}
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download all packages
+        uses: actions/download-artifact@v8
+        with:
+          pattern: wf-artifact-*
+          path: artifacts
+          merge-multiple: true
+
+      - name: Generate checksums and release notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd artifacts
+          ls -la
+          sha256sum *.7z > checksums.sha256
+
+          {
+            echo "## ffmpeg-llvm native Windows builds (LLVM + MSVC/UCRT, built on windows-latest)"
+            echo
+            echo "Built 100% natively on Windows with LLVM \`clang\`/\`clang++\`, \`lld-link\`, \`llvm-ar\` and Microsoft MSVC static CRT (\`/MT\` / \`libcmt\`/\`libcpmt\`) and Windows SDK headers/libs."
+            echo
+            echo "- **No MSYS2**, no MinGW CRT, no cross-compilation, no WSL2, no Docker."
+            echo "- Requires Windows 10 / 11 (UCRT is part of the OS). No \`libgcc_s_seh\`, \`libstdc++-6\` or \`libwinpthread\` DLLs required."
+            echo "- Includes SVT-AV1-Tritium (\`Uranite/svt-av1-tritium\`) with Tritium FFmpeg wrapper patches, dav1d, aom, libvpx, x264, x265, rav1e, vvenc, libplacebo, Vulkan, OpenCL, AMF, ffnvcodec (NVENC/NVDEC), oneVPL (QSV), libass, SDL2 (\`ffplay\`), schannel, and more."
+            echo
+            echo "| Archive | Variant | FFmpeg ref | FFmpeg commit | LLVM |"
+            echo "|---|---|---|---|---|"
+            for m in *.manifest.json; do
+              [ -e "$m" ] || continue
+              archive="${m%.manifest.json}.7z"
+              [ -f "$archive" ] || continue
+              v=$(jq -r '.variant' "$m")
+              b=$(jq -r '.branch' "$m")
+              fc=$(jq -r '.ffmpegCommit[:10]' "$m")
+              cc=$(jq -r '.compiler' "$m" | sed 's/ | / /g')
+              echo "| \`$(basename "$archive")\` | $v | \`$b\` | \`$fc\` | ${cc//|/\\|} |"
+            done
+            echo
+            echo "### Verification"
+            echo "Checksums are in \`checksums.sha256\` (\`sha256sum -c checksums.sha256\`). Exact dependency pins per build are in the \`*.manifest.json\` files attached."
+          } > ../notes.md
+          cat ../notes.md
+
+      - name: Create release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          DATE="$(date -u +'%Y-%m-%d %H:%M UTC')"
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            TAG="autobuild-$(date -u +'%Y-%m-%d-%H%M')"
+          fi
+          cd artifacts
+          gh release create "$TAG" --target "${GITHUB_SHA}" --title "FFmpeg native Windows build $DATE ($TAG)" --notes-file ../notes.md *.7z checksums.sha256 *.manifest.json
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: Update floating latest release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            echo "Tag release built; leaving floating 'latest' tag untouched."
+            exit 0
+          fi
+          cd artifacts
+          gh release delete --cleanup-tag --yes latest || true
+          for i in 1 2 3 4 5 6; do
+            sleep 10
+            if gh release create latest --target "${GITHUB_SHA}" --title "Latest native Windows FFmpeg build (${{ github.event_name == 'schedule' && 'daily' || 'manual' }})" --notes-file ../notes.md *.7z checksums.sha256; then
+              exit 0
+            fi
+          done
+          exit 1
+
+      - name: Prune old autobuild releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # keep the newest 14 autobuild releases plus the newest build of each month
+          gh release list --limit 200 --json tagName,createdAt \
+            --jq '.[] | select(.tagName | startswith("autobuild-")) | [.tagName, .createdAt] | @tsv' \
+            | sort -t$'\t' -k2 -r > /tmp/autobuilds.tsv || true
+          idx=0
+          seen_months=()
+          while IFS=$'\t' read -r tag created; do
+            [[ -n "$tag" ]] || continue
+            idx=$((idx + 1))
+            ym="${created:0:7}"
+            if [[ $idx -le 14 ]] || [[ " ${seen_months[*]-} " != *" $ym "* ]]; then
+              seen_months+=("$ym")
+            else
+              gh release delete "$tag" --yes --cleanup-tag || true
+            fi
+          done < /tmp/autobuilds.tsv

@@ -1,0 +1,74 @@
+name: Update SVT-AV1-Tritium
+
+on:
+  schedule:
+    - cron: '11 2 * * *'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Upstream branch, tag, or full commit (default: main)'
+        required: false
+        default: 'main'
+        type: string
+      release:
+        description: 'Publish a release after the rebuild'
+        type: boolean
+        default: true
+
+concurrency:
+  group: update-svt-av1-tritium
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+env:
+  SVT_AV1_TRITIUM_REF: 'main'
+
+jobs:
+  update:
+    name: Bump pin, validate natively, trigger build
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Resolve and pin
+        id: update
+        shell: pwsh
+        env:
+          UPSTREAM_REF: ${{ inputs.ref }}
+        run: |
+          $ref = if ($env:UPSTREAM_REF) { $env:UPSTREAM_REF } else { $env:SVT_AV1_TRITIUM_REF }
+          ./util/update-svtav1.ps1 -Ref $ref
+
+      - name: Show diff
+        if: steps.update.outputs.changed == 'true'
+        run: git diff -- build/deps.psd1
+
+      - name: Validate native build (LLVM release + unpacked MSVC CRT)
+        if: steps.update.outputs.changed == 'true'
+        shell: pwsh
+        run: |
+          git config --global core.longpaths true
+          ./build/build.ps1 --only svtav1 --deps-only --root 'C:\wf' --inner 8
+
+      - name: Commit and push
+        if: steps.update.outputs.changed == 'true'
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add build/deps.psd1
+          git commit -m "SVT-AV1-Tritium ${{ steps.update.outputs.version }}"
+          git push
+
+      - name: Trigger build
+        if: steps.update.outputs.changed == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $rel = if ($env:GITHUB_EVENT_NAME -eq 'schedule') { 'true' } else { "${{ inputs.release }}".ToLowerInvariant() }
+          gh workflow run build.yml --ref "${{ github.ref_name }}" -F release=$rel
