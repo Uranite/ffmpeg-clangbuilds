@@ -67,7 +67,7 @@ The build uses LLVM's `clang`, `lld-link`, and binutils with a minimal isolated 
 
 `.github/workflows/build-llvm-pgo.yml` builds a PGO-optimized LLVM release with IR profile-guided optimization against the MSVC static CRT (`/MT`).
 
-It checks daily for a new latest LLVM release (or a change in dependency pins/build scripts) and only rebuilds when either changes. Rebuilds run a 3-stage native PGO pipeline via `build/build-llvm-pgo.ps1` (using the same staged stage-0 compiler, MSVC CRT, and Windows SDK packages as the main builds):
+It checks weekly (Mondays at 03:23 UTC) for a new LLVM release and rebuilds only when LLVM is updated. Rebuilds run a 3-stage native PGO pipeline via `build/build-llvm-pgo.ps1` (using the same staged stage-0 compiler, MSVC CRT, and Windows SDK packages as the main builds):
 1. Builds a release `clang` + `lld` from LLVM source.
 2. Builds an instrumented (`-fprofile-generate`) `clang` with stage 1, then runs a full native build of this project (all default dependencies and FFmpeg) with that instrumented compiler in an isolated training root to collect `.profraw` profiles, merged with `llvm-profdata`.
 3. Rebuilds LLVM with `LLVM_PROFDATA_FILE` pointing to that merged profile and packages the result as `.7z`.

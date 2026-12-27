@@ -270,14 +270,9 @@ if (Test-Path "${WorkDir}/pkg") { Remove-Item -Recurse -Force "${WorkDir}/pkg" }
 New-Item -ItemType Directory -Force $pkgDir | Out-Null
 Copy-Item -Recurse -Force "${s3Inst}/*" $pkgDir/
 
-$depsHash = ''
-$hashSrc = @((Get-Content -Raw "${repoRoot}/build/deps.psd1"), (Get-Content -Raw "${repoRoot}/build/dag.ps1"), (Get-Content -Raw "${repoRoot}/build/deps-core.ps1"), (Get-Content -Raw "${repoRoot}/build/deps-codecs.ps1"), (Get-Content -Raw "${repoRoot}/build/deps-media.ps1"), (Get-Content -Raw "${repoRoot}/build/deps-hw-media.ps1")) -join "`n"
-$depsHash = [BitConverter]::ToString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($hashSrc))).Replace('-', '').ToLowerInvariant()
-
 $manifest = [ordered]@{
     llvmVersion = $Version
     tag = $ref
-    depsHash = $depsHash
     sourceCommit = (git ls-remote https://github.com/llvm/llvm-project.git "refs/tags/$ref" | ForEach-Object { ($_ -split '\s+')[0] })
     buildType = 'IR PGO'
     projects = $Projects

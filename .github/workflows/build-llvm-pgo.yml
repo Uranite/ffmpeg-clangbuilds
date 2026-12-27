@@ -2,12 +2,12 @@ name: Build PGO LLVM Toolchain
 
 on:
   schedule:
-    # Check daily at 03:23 UTC for a new latest LLVM release or dependency changes
-    - cron: '23 3 * * *'
+    # Check weekly on Mondays at 03:23 UTC for a new LLVM release
+    - cron: '23 3 * * 1'
   workflow_dispatch:
     inputs:
       force:
-        description: 'Rebuild even if this LLVM version and dependency hash were already built'
+        description: 'Rebuild even if this LLVM version was already built'
         type: boolean
         default: false
       release:
@@ -24,17 +24,16 @@ concurrency:
 
 jobs:
   check-update:
-    name: Check for new LLVM release or dependency change
+    name: Check for new LLVM release
     runs-on: ubuntu-latest
     outputs:
       should_build: ${{ steps.check.outputs.should_build }}
       version: ${{ steps.check.outputs.version }}
-      deps_hash: ${{ steps.check.outputs.deps_hash }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Check latest LLVM release and dependency hash
+      - name: Check latest LLVM release
         id: check
         shell: bash
         env:
@@ -46,10 +45,7 @@ jobs:
           TAG="$(gh api 'repos/llvm/llvm-project/releases?per_page=30' --jq '[.[] | select(.draft == false and .prerelease == false and (.tag_name | startswith("llvmorg-")))] | .[0].tag_name')"
           VER="${TAG#llvmorg-}"
 
-          DEPS_HASH="$(sha256sum build/deps.psd1 build/dag.ps1 build/build.ps1 build/toolchain.ps1 build/deps-core.ps1 build/deps-codecs.ps1 build/deps-media.ps1 build/deps-hw-media.ps1 build/build-llvm-pgo.ps1 | sha256sum | cut -d' ' -f1)"
-
           echo "Latest LLVM release: $VER"
-          echo "Dependency/build hash: $DEPS_HASH"
 
           SHOULD="false"
           if [[ "$FORCE" == "true" ]]; then
@@ -63,13 +59,9 @@ jobs:
               gh release download llvm-pgo-latest -p "$MJSON" -D /tmp/pgo-check 2>/dev/null || true
               if [[ -f "/tmp/pgo-check/$MJSON" ]]; then
                 OLD_VER="$(jq -r '.llvmVersion' "/tmp/pgo-check/$MJSON")"
-                OLD_HASH="$(jq -r '.depsHash // ""' "/tmp/pgo-check/$MJSON")"
-                echo "Previous built LLVM version: $OLD_VER (hash: $OLD_HASH)"
+                echo "Previous built LLVM version: $OLD_VER"
                 if [[ "$OLD_VER" != "$VER" ]]; then
                   echo "LLVM release changed: $OLD_VER -> $VER"
-                  SHOULD="true"
-                elif [[ "$OLD_HASH" != "$DEPS_HASH" ]]; then
-                  echo "Dependencies or build scripts changed"
                   SHOULD="true"
                 fi
               fi
@@ -81,7 +73,6 @@ jobs:
 
           echo "should_build=$SHOULD" >> "$GITHUB_OUTPUT"
           echo "version=$VER" >> "$GITHUB_OUTPUT"
-          echo "deps_hash=$DEPS_HASH" >> "$GITHUB_OUTPUT"
 
   build-llvm:
     name: Build latest LLVM ${{ needs.check-update.outputs.version }} with IR PGO
