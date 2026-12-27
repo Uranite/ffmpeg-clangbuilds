@@ -6,7 +6,7 @@ Clang delivers faster video encoding and decoding performance than GCC, and targ
 
 ## Releases & Variants
 
-Automated builds run weekly on Sundays on GitHub Actions and publish to [GitHub Releases](../../releases/latest), with extra builds whenever SVT-AV1-Tritium is updated.
+Automated builds run weekly on Sundays on GitHub Actions and publish to [GitHub Releases](https://github.com/Uranite/ffmpeg-clangbuilds/releases), with extra builds whenever SVT-AV1-Tritium is updated.
 
 | Variant | License | Notes |
 |---|---|---|
