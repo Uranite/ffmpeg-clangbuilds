@@ -49,7 +49,7 @@ Archives (`.7z`, plus `*.manifest.json` and `checksums.sha256`) are written to `
 | `--no-native` | Build for generic x86-64 instead of `-march=native` |
 | `--root <dir>` | Workspace directory override without spaces (default: the repository folder itself) |
 | `--jobs N` / `--inner N` | Concurrent dependency builds / per-build compile threads |
-| `--enable a,b` / `--disable a,b` | Enable opt-in libraries (`whisper`, `frei0r`, etc.) or turn off specific libraries (and anything depending on them). `frei0r` (GPL variants) bundles its plugin DLLs under `bin/frei0r-1/` when enabled |
+| `--enable a,b` / `--disable a,b` | Enable opt-in libraries (`whisper`, `frei0r`, etc.) or turn off specific libraries (and anything depending on them) |
 | `--deps-only` / `--ffmpeg-only` | Build only dependencies, or build FFmpeg against an existing prefix |
 | `--clean` | Remove previous build state and staged outputs before starting |
 
