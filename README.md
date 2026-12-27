@@ -65,7 +65,7 @@ The build uses LLVM's `clang`, `lld-link`, and binutils with a minimal isolated 
 
 ## Building LLVM with PGO
 
-`.github/workflows/build-llvm-pgo.yml` builds a PGO-optimized LLVM release (`clang`, `clang++`, `lld-link`, and LLVM's `llvm-*` utilities) with IR profile-guided optimization against the MSVC static CRT (`/MT`).
+`.github/workflows/build-llvm-pgo.yml` builds a PGO-optimized LLVM release with IR profile-guided optimization against the MSVC static CRT (`/MT`).
 
 It checks daily for a new latest LLVM release (or a change in dependency pins/build scripts) and only rebuilds when either changes. Rebuilds run a 3-stage native PGO pipeline via `build/build-llvm-pgo.ps1` (using the same staged stage-0 compiler, MSVC CRT, and Windows SDK packages as the main builds):
 1. Builds a release `clang` + `lld` from LLVM source.
