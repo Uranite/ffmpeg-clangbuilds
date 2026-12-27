@@ -1,7 +1,5 @@
 # ffmpeg-llvm Native Windows Build Architecture
 
-By default, `--root` is the repository folder itself, so every intermediate and tool directory (`opt/`, `msys/`, `shim/`, `src/`, `prefix/`, `cache/`, `logs/`, `state/`, `stage/`, `artifacts/`) lives inside the checkout and is gitignored. Pass `--root <dir>` if you want to relocate the workspace elsewhere.
-
 ## Why This Works Without MSYS2 or MinGW
 
 Native Windows FFmpeg builds have traditionally taken one of two approaches:
@@ -123,7 +121,7 @@ The PowerShell driver uses:
 | `--jobs N` | Concurrent dependency build processes (default: auto from CPU count) |
 | `--inner N` | Parallel compile jobs per dependency process (`make -jN` / `ninja -jN`) |
 | `--clean` | Wipe `prefix`, `state`, and `stage` under `--root` before building |
-| `--lto` | Enable full LTO (`-flto=full`, `--enable-lto=full`) |
+| `--deps-only` | Build and install dependencies into `<root>/prefix` without building FFmpeg |
 | `--deps-only` | Build and install dependencies into `<root>/prefix` without building FFmpeg |
 | `--ffmpeg-only` | Skip building dependencies and build FFmpeg against libraries already in `<root>/prefix` |
 | `--keep-going` | Keep building other libraries when one fails (skipping only those that depend on it), reporting all failures at the end |
