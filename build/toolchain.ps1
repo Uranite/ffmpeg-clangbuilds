@@ -76,19 +76,23 @@ $script:GIT_CMD_DIR = $null
 
 function get_git_usr {
     if ($script:GIT_USR -and (Test-Path "$($script:GIT_USR)/bin/sh.exe")) { return $script:GIT_USR }
+    if (!(Get-Command git -ErrorAction Ignore) -and !(Test-Path 'C:\Program Files\Git\cmd\git.exe') -and !(Test-Path "$env:LOCALAPPDATA\Programs\Git\cmd\git.exe")) {
+        & { $PSNativeCommandUseErrorActionPreference = $false; winget install -e --id Git.Git --accept-source-agreements --accept-package-agreements }
+        $env:PATH = [Environment]::GetEnvironmentVariable('PATH', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('PATH', 'User')
+    }
     $gitApp = Get-Command git -CommandType Application -ErrorAction Ignore | Where-Object Source -like '*Git*' | Select-Object -First 1
     if (!$gitApp) {
-        foreach ($cand in @('C:\Program Files\Git\cmd\git.exe', 'C:\Program Files (x86)\Git\cmd\git.exe')) {
+        foreach ($cand in @('C:\Program Files\Git\cmd\git.exe', "$env:LOCALAPPDATA\Programs\Git\cmd\git.exe")) {
             if (Test-Path $cand) { $gitApp = Get-Item $cand; break }
         }
     }
     if (!$gitApp) { throw "git not found on machine" }
-    $gitCmd = $gitApp.Source
-    $gitRoot = Split-Path (Split-Path $gitCmd -Parent) -Parent
+    if (($env:PATH -split ';') -notcontains $gitApp.DirectoryName) { $env:PATH += ';' + $gitApp.DirectoryName }
+    $gitRoot = Split-Path (Split-Path $gitApp.Source -Parent) -Parent
     $usr = Join-Path $gitRoot 'usr'
     if (!(Test-Path "$usr/bin/sh.exe")) { throw "Git for Windows usr/bin not found under $gitRoot" }
     $script:GIT_USR = $usr.Replace('\', '/')
-    $script:GIT_CMD_DIR = (Split-Path $gitCmd -Parent).Replace('\', '/')
+    $script:GIT_CMD_DIR = (Split-Path $gitApp.Source -Parent).Replace('\', '/')
     return $script:GIT_USR
 }
 

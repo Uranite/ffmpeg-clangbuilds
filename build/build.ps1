@@ -22,10 +22,16 @@ if ($PSVersionTable.PSVersion -lt [version]'7.4') {
         Write-Host 'ffmpeg-clangbuilds requires PowerShell 7.4+.'
         exit 1
     }
-    if (!(Get-Command pwsh -ErrorAction Ignore)) {
+    $msiPwsh = "$env:ProgramFiles\PowerShell\7\pwsh.exe"
+    $aliasPwsh = "$env:LOCALAPPDATA\Microsoft\WindowsApps\pwsh.exe"
+    if (!(Get-Command pwsh -ErrorAction Ignore) -and !(Test-Path $msiPwsh) -and !(Test-Path $aliasPwsh)) {
         winget install -e --id Microsoft.PowerShell --accept-source-agreements --accept-package-agreements
     }
-    & pwsh -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath @ARGV
+    $env:PATH = [Environment]::GetEnvironmentVariable('PATH', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('PATH', 'User')
+    $cmd = Get-Command pwsh -ErrorAction Ignore
+    $pwshExe = if ($cmd) { $cmd.Source } elseif (Test-Path $msiPwsh) { $msiPwsh } else { $aliasPwsh }
+    if (!(Test-Path $pwshExe)) { throw 'PowerShell 7 (pwsh.exe) not found after install' }
+    & $pwshExe -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath @ARGV
     exit $LASTEXITCODE
 }
 
