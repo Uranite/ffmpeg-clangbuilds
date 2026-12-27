@@ -8,7 +8,7 @@ function Clear-GnuWl($path) {
 
 function build_dav1d {
     enter_src 'dav1d'; $s = $script:SRC_DIR
-    ms $s "${s}/build-wf" @('-Denable_tools=false', '-Denable_examples=false', '-Denable_tests=false')
+    ms $s "${s}/build-fl" @('-Denable_tools=false', '-Denable_examples=false', '-Denable_tests=false')
     Copy-LibAlias @('libdav1d', 'dav1d') 'dav1d.lib'
     Write-Pc 'dav1d' 'AV1 decoding library' '1.5.1' '-L${libdir} -ldav1d' '-I${includedir}'
 }
@@ -16,8 +16,8 @@ function build_dav1d {
 function build_vmaf {
     enter_src 'vmaf'; $s = $script:SRC_DIR
     Set-Content -NoNewline "${s}/libvmaf/tools/meson.build" -Value ''
-    # win32 pthread shim with wf_ symbols to avoid duplicate symbols with librist's pthread shim
-    $shDir = "${s}/wf-win32-pthread"
+    # win32 pthread shim with fl_ symbols to avoid duplicate symbols with librist's pthread shim
+    $shDir = "${s}/fl-win32-pthread"
     New-Item -ItemType Directory -Force $shDir | Out-Null
     @'
 #pragma once
@@ -34,32 +34,32 @@ static inline int pthread_cond_destroy(pthread_cond_t *c) { (void)c; return 0; }
 static inline int pthread_cond_wait(pthread_cond_t *c, pthread_mutex_t *m) { return SleepConditionVariableCS(c, m, INFINITE) ? 0 : 1; }
 static inline int pthread_cond_signal(pthread_cond_t *c) { WakeConditionVariable(c); return 0; }
 static inline int pthread_cond_broadcast(pthread_cond_t *c) { WakeAllConditionVariable(c); return 0; }
-int wf_pthread_create(pthread_t *t, const void *attr, void *(*start)(void *), void *arg);
-int wf_pthread_detach(pthread_t t);
-#define pthread_create wf_pthread_create
-#define pthread_detach wf_pthread_detach
+int fl_pthread_create(pthread_t *t, const void *attr, void *(*start)(void *), void *arg);
+int fl_pthread_detach(pthread_t t);
+#define pthread_create fl_pthread_create
+#define pthread_detach fl_pthread_detach
 '@ | Set-Content "${shDir}/pthread.h" -Encoding ascii
     @'
 #include "pthread.h"
 #include <process.h>
-typedef struct { void *(*fn)(void *); void *arg; } wf_thr_start;
-static unsigned __stdcall wf_thr_tramp(void *p) {
-    wf_thr_start st = *(wf_thr_start *)p;
+typedef struct { void *(*fn)(void *); void *arg; } fl_thr_start;
+static unsigned __stdcall fl_thr_tramp(void *p) {
+    fl_thr_start st = *(fl_thr_start *)p;
     free(p);
     st.fn(st.arg);
     return 0;
 }
-int wf_pthread_create(pthread_t *t, const void *attr, void *(*start)(void *), void *arg) {
+int fl_pthread_create(pthread_t *t, const void *attr, void *(*start)(void *), void *arg) {
     (void)attr;
-    wf_thr_start *st = (wf_thr_start *)malloc(sizeof(wf_thr_start));
+    fl_thr_start *st = (fl_thr_start *)malloc(sizeof(fl_thr_start));
     if (!st) return 1;
     st->fn = start; st->arg = arg;
-    uintptr_t h = _beginthreadex(NULL, 0, wf_thr_tramp, st, 0, NULL);
+    uintptr_t h = _beginthreadex(NULL, 0, fl_thr_tramp, st, 0, NULL);
     if (!h) { free(st); return 1; }
     *t = (HANDLE)h;
     return 0;
 }
-int wf_pthread_detach(pthread_t t) { return CloseHandle(t) ? 0 : 1; }
+int fl_pthread_detach(pthread_t t) { return CloseHandle(t) ? 0 : 1; }
 '@ | Set-Content "${shDir}/shim.c" -Encoding ascii
     & "${OPT}/llvm/bin/clang.exe" -O2 -fms-runtime-lib=static -I"$shDir" -c "${shDir}/shim.c" -o "${shDir}/shim.obj"
     if ($LASTEXITCODE) { die 'vmaf win32 pthread shim compile failed' }
@@ -70,7 +70,7 @@ int wf_pthread_detach(pthread_t t) { return CloseHandle(t) ? 0 : 1; }
         $mt = [IO.File]::ReadAllText($_.FullName).Replace('cpp_std=c++11', 'cpp_std=c++17')
         if ($mt -ne [IO.File]::ReadAllText($_.FullName)) { [IO.File]::WriteAllText($_.FullName, $mt, [Text.UTF8Encoding]::new($false)) }
     }
-    ms "${s}/libvmaf" "${s}/build-wf" @('-Dbuilt_in_models=true', '-Denable_tests=false', '-Denable_docs=false', '-Denable_float=true', '-Denable_avx512=true', '-Denable_asm=true', '-Dcpp_std=c++17', "-Dc_args=${env:COMMON_CFLAGS} -D_USE_MATH_DEFINES -I${shDir}", "-Dcpp_args=${env:COMMON_CFLAGS} -D_USE_MATH_DEFINES -Wno-c++14-extensions -I${shDir}")
+    ms "${s}/libvmaf" "${s}/build-fl" @('-Dbuilt_in_models=true', '-Denable_tests=false', '-Denable_docs=false', '-Denable_float=true', '-Denable_avx512=true', '-Denable_asm=true', '-Dcpp_std=c++17', "-Dc_args=${env:COMMON_CFLAGS} -D_USE_MATH_DEFINES -I${shDir}", "-Dcpp_args=${env:COMMON_CFLAGS} -D_USE_MATH_DEFINES -Wno-c++14-extensions -I${shDir}")
     $vmafLib = Get-ChildItem "${PREFIX}/lib" -File -ErrorAction Ignore | Where-Object { $_.Name -in 'vmaf.lib', 'libvmaf.a', 'libvmaf.lib' } | Select-Object -First 1
     if (!$vmafLib) { throw 'vmaf static library not installed' }
     & "${OPT}/llvm/bin/llvm-lib.exe" $vmafLib.FullName "${shDir}/shim.lib" "/out:${PREFIX}/lib/vmaf.lib"
@@ -81,7 +81,7 @@ int wf_pthread_detach(pthread_t t) { return CloseHandle(t) ? 0 : 1; }
 
 function build_svtav1 {
     enter_src 'svtav1'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-wf" @('-DBUILD_TESTING=OFF', '-DBUILD_APPS=OFF', '-DSVT_AV1_LTO=OFF')
+    cm_fresh $s "${s}/build-fl" @('-DBUILD_TESTING=OFF', '-DBUILD_APPS=OFF', '-DSVT_AV1_LTO=OFF')
     Copy-LibAlias @('SvtAv1Enc', 'libSvtAv1Enc') 'SvtAv1Enc.lib'
     $svtHdr = if (Test-Path "${PREFIX}/include/svt-av1/EbSvtAv1Enc.h") { '-I${includedir}/svt-av1' } else { '-I${includedir}' }
     Write-Pc 'SvtAv1Enc' 'SVT-AV1 encoder (Tritium)' '3.0.0' '-L${libdir} -lSvtAv1Enc' $svtHdr
@@ -132,7 +132,7 @@ function build_uavs3d {
         $ct = [IO.File]::ReadAllText($topCm) -replace 'add_executable\(uavs3dec[^\r\n]*', '# skip uavs3dec test app' -replace 'target_link_libraries\(uavs3dec[^\r\n]*', ''
         [IO.File]::WriteAllText($topCm, $ct, [Text.UTF8Encoding]::new($false))
     }
-    cm_fresh $srcCmDir "${s}/build-wf" @('-DCOMPILE_10BIT=1', '-DCMAKE_POLICY_VERSION_MINIMUM=3.5', "-DCMAKE_CXX_FLAGS=${env:COMMON_CFLAGS} -std=c++17 -Wno-macro-redefined -Wno-incompatible-function-pointer-types", "-DCMAKE_C_FLAGS=${env:COMMON_CFLAGS} -DTIME_SCALE=1000000 -Wno-macro-redefined")
+    cm_fresh $srcCmDir "${s}/build-fl" @('-DCOMPILE_10BIT=1', '-DCMAKE_POLICY_VERSION_MINIMUM=3.5', "-DCMAKE_CXX_FLAGS=${env:COMMON_CFLAGS} -std=c++17 -Wno-macro-redefined -Wno-incompatible-function-pointer-types", "-DCMAKE_C_FLAGS=${env:COMMON_CFLAGS} -DTIME_SCALE=1000000 -Wno-macro-redefined")
     Copy-LibAlias @('uavs3d', 'libuavs3d') 'uavs3d.lib'
     if (Test-Path "${PREFIX}/include/uavs3d.h") { (Get-Content -Raw "${PREFIX}/include/uavs3d.h").Replace('__declspec(dllimport)', '') | Set-Content "${PREFIX}/include/uavs3d.h" -NoNewline -Encoding ascii }
     Write-Pc 'uavs3d' 'AVS3 decoder' '1.1.41' '-L${libdir} -luavs3d' '-I${includedir}'
@@ -152,7 +152,7 @@ function build_lcevcdec {
         if ($at -notmatch '#include <intrin.h>') { $at = "#include <intrin.h>`n" + $at; [IO.File]::WriteAllText($acc, $at, [Text.UTF8Encoding]::new($false)) }
     }
     $cfLce = "${env:COMMON_CFLAGS} -DNOMINMAX -DVNDisablePipelineAPI -DVNDisablePublicAPI"
-    cm_fresh $s "${s}/build-wf" @('-DVN_SDK_EXECUTABLES=OFF', '-DVN_SDK_SAMPLE_SOURCE=OFF', '-DVN_SDK_TRACING=OFF', '-DVN_SDK_METRICS=OFF', '-DVN_SDK_SYSTEM_INSTALL=ON', '-DVN_SDK_PIPELINE_LEGACY=OFF', '-DVN_SDK_PIPELINE_VULKAN=OFF', "-DCMAKE_C_FLAGS=$cfLce", "-DCMAKE_CXX_FLAGS=$cfLce -std=c++17")
+    cm_fresh $s "${s}/build-fl" @('-DVN_SDK_EXECUTABLES=OFF', '-DVN_SDK_SAMPLE_SOURCE=OFF', '-DVN_SDK_TRACING=OFF', '-DVN_SDK_METRICS=OFF', '-DVN_SDK_SYSTEM_INSTALL=ON', '-DVN_SDK_PIPELINE_LEGACY=OFF', '-DVN_SDK_PIPELINE_VULKAN=OFF', "-DCMAKE_C_FLAGS=$cfLce", "-DCMAKE_CXX_FLAGS=$cfLce -std=c++17")
     Remove-Item -Recurse -Force -ErrorAction Ignore "${PREFIX}/share"
     Get-ChildItem "${PREFIX}/lib" -Filter 'liblcevc*.a' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction Ignore
     $bt = Get-ChildItem "${OPT}/llvm/lib/clang" -Recurse -Filter 'clang_rt.builtins-x86_64.lib' -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -180,7 +180,7 @@ function build_x265 {
     $json11 = "${s}/source/dynamicHDR10/json11/json11.cpp"
     if (Test-Path $json11) { sedx '^' '#include <cstdint>' @($json11) }
     $common = @('-DENABLE_SHARED=OFF', '-DENABLE_CLI=OFF', '-DCMAKE_ASM_NASM_FLAGS=-w-macro-params-legacy', '-DENABLE_ALPHA=ON', '-DENABLE_TESTS=OFF', '-DWARNINGS_AS_ERRORS=OFF', '-DENABLE_LIBNUMA=OFF', '-DENABLE_SVT_HEVC=OFF')
-    $b12 = "${s}/12bit-wf"; $b10 = "${s}/10bit-wf"; $b8 = "${s}/8bit-wf"
+    $b12 = "${s}/12bit-fl"; $b10 = "${s}/10bit-fl"; $b8 = "${s}/8bit-fl"
     foreach ($d in $b12, $b10, $b8) { Remove-Item -Recurse -Force -ErrorAction Ignore $d }
     cm -S "${s}/source" -B $b12 @common '-DHIGH_BIT_DEPTH=ON' '-DEXPORT_C_API=OFF' '-DENABLE_HDR10_PLUS=ON' '-DMAIN12=ON'
     cm_build $b12 @('x265-static')
@@ -222,7 +222,7 @@ function build_aom {
     enter_src 'aom'; $s = $script:SRC_DIR
     foreach ($p in Get-ChildItem "${script:ROOT_DIR}/patches/aom/*.patch" | Sort-Object Name) { patch_apply $s $p.FullName }
     $cf = "${env:COMMON_CFLAGS} -I${PREFIX}/include/libvmaf"
-    cm_fresh $s "${s}/build-wf" @('-DENABLE_EXAMPLES=NO', '-DENABLE_TESTS=NO', '-DENABLE_TOOLS=NO', '-DCONFIG_TUNE_VMAF=1', "-DCMAKE_C_FLAGS=${cf}")
+    cm_fresh $s "${s}/build-fl" @('-DENABLE_EXAMPLES=NO', '-DENABLE_TESTS=NO', '-DENABLE_TOOLS=NO', '-DCONFIG_TUNE_VMAF=1', "-DCMAKE_C_FLAGS=${cf}")
     Copy-LibAlias @('aom', 'libaom') 'aom.lib'
     Write-Pc 'aom' 'AV1 reference codec' '3.12.0' '-L${libdir} -laom -lvmaf' '-I${includedir}' 'libvmaf'
 }
@@ -264,7 +264,7 @@ function build_vvenc {
         $t2 = $t -replace '"/arch:AVX2"', '"-mavx2"' -replace '"/arch:AVX"', '"-mavx"' -replace '"/arch:SSE4.1"', '"-msse4.1"'
         if ($t2 -ne $t) { [IO.File]::WriteAllText($_.FullName, $t2, [Text.UTF8Encoding]::new($false)) }
     }
-    cm_fresh $s "${s}/build-wf" @('-DVVENC_LIBRARY_ONLY=ON', '-DVVENC_ENABLE_WERROR=OFF', '-DVVENC_ENABLE_LINK_TIME_OPT=OFF', '-DVVENC_ENABLE_TRACING=OFF', '-DEXTRALIBS=-lstdc++', "-DCMAKE_CXX_FLAGS=${env:COMMON_CFLAGS} -msse4.1 -mavx2")
+    cm_fresh $s "${s}/build-fl" @('-DVVENC_LIBRARY_ONLY=ON', '-DVVENC_ENABLE_WERROR=OFF', '-DVVENC_ENABLE_LINK_TIME_OPT=OFF', '-DVVENC_ENABLE_TRACING=OFF', '-DEXTRALIBS=-lstdc++', "-DCMAKE_CXX_FLAGS=${env:COMMON_CFLAGS} -msse4.1 -mavx2")
     Copy-LibAlias @('vvenc', 'libvvenc') 'vvenc.lib'
 }
 
@@ -283,7 +283,7 @@ endif()
     if (!$t.Contains('target_sources(kvazaar_objects PRIVATE src/threadwrapper/src/pthread.cpp')) {
         [IO.File]::WriteAllText($cm, $t + "`n" + $extra, [Text.UTF8Encoding]::new($false))
     }
-    cm_fresh $s "${s}/build-wf" @('-DBUILD_SHARED_LIBS=OFF', '-DBUILD_TESTS=OFF', '-DBUILD_KVAZAAR_BINARY=OFF', '-DKVZ_EXTRA_BIT_DEPTHS=', "-DCMAKE_C_FLAGS=${env:COMMON_CFLAGS} -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0601")
+    cm_fresh $s "${s}/build-fl" @('-DBUILD_SHARED_LIBS=OFF', '-DBUILD_TESTS=OFF', '-DBUILD_KVAZAAR_BINARY=OFF', '-DKVZ_EXTRA_BIT_DEPTHS=', "-DCMAKE_C_FLAGS=${env:COMMON_CFLAGS} -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0601")
     Copy-LibAlias @('kvazaar', 'libkvazaar') 'kvazaar.lib'
     Copy-LibAlias @('kvazaar', 'libkvazaar') 'kvazaar.lib'
     $pc = "${PREFIX}/lib/pkgconfig/kvazaar.pc"
@@ -294,7 +294,7 @@ endif()
 
 function build_mp3lame {
     enter_src 'mp3lame'; $s = $script:SRC_DIR
-    at $s 'build-wf' @("--prefix=${PREFIX}", '--disable-dependency-tracking', '--disable-shared', '--enable-static', '--disable-cpml', '--disable-frontend', '--disable-decoder')
+    at $s 'build-fl' @("--prefix=${PREFIX}", '--disable-dependency-tracking', '--disable-shared', '--enable-static', '--disable-cpml', '--disable-frontend', '--disable-decoder')
     Copy-LibAlias @('mp3lame', 'libmp3lame') 'mp3lame.lib'
     Write-Pc 'lame' 'LAME MP3 encoder' '3.100' '-L${libdir} -lmp3lame' '-I${includedir}'
 }
@@ -304,7 +304,7 @@ function build_twolame {
     foreach ($d in 'build-scripts', 'm4', 'doc') { New-Item -ItemType Directory -Force "${s}/$d" | Out-Null }
     if (!(Test-Path "${s}/doc/twolame.1")) { Set-Content -NoNewline "${s}/doc/twolame.1" -Value '' }
     $nr = 'AUTOCONF=: AUTOHEADER=: AUTOMAKE=: ACLOCAL=: AUTORECONF=: LIBTOOLIZE=:'
-    at $s 'build-wf' @("--prefix=${PREFIX}", '--disable-dependency-tracking', '--with-pic', '--disable-shared', '--enable-static', '--disable-sndfile', '--without-sndfile', '--disable-frontend', '--disable-doc') -Autoreconf -makeCmd "make -j$($script:INNER_JOBS) -C libtwolame $nr" -installCmd "make -C libtwolame install $nr && mkdir -p ${PREFIX}/include && cp -f ../libtwolame/twolame.h ${PREFIX}/include/twolame.h"
+    at $s 'build-fl' @("--prefix=${PREFIX}", '--disable-dependency-tracking', '--with-pic', '--disable-shared', '--enable-static', '--disable-sndfile', '--without-sndfile', '--disable-frontend', '--disable-doc') -Autoreconf -makeCmd "make -j$($script:INNER_JOBS) -C libtwolame $nr" -installCmd "make -C libtwolame install $nr && mkdir -p ${PREFIX}/include && cp -f ../libtwolame/twolame.h ${PREFIX}/include/twolame.h"
     Copy-LibAlias @('twolame', 'libtwolame') 'twolame.lib'
     $twh = "${PREFIX}/include/twolame.h"
     if (Test-Path $twh) { (Get-Content -Raw $twh).Replace('__declspec(dllimport)', '') | Set-Content $twh -NoNewline -Encoding ascii }
@@ -313,14 +313,14 @@ function build_twolame {
 
 function build_fdk_aac {
     enter_src 'fdk-aac'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-wf" @('-DBUILD_SHARED_LIBS=OFF')
+    cm_fresh $s "${s}/build-fl" @('-DBUILD_SHARED_LIBS=OFF')
     Copy-LibAlias @('fdk-aac', 'libfdk-aac') 'fdk-aac.lib'
     Write-Pc 'fdk-aac' 'Fraunhofer FDK AAC codec' '2.0.3' '-L${libdir} -lfdk-aac' '-I${includedir}/fdk-aac'
 }
 
 function build_opencore_amr {
     enter_src 'opencore-amr'; $s = $script:SRC_DIR
-    at $s 'build-wf' @("--prefix=${PREFIX}", '--disable-dependency-tracking', '--disable-shared', '--enable-static', '--enable-amrnb-encoder', '--enable-amrnb-decoder', '--disable-examples') -Autoreconf
+    at $s 'build-fl' @("--prefix=${PREFIX}", '--disable-dependency-tracking', '--disable-shared', '--enable-static', '--enable-amrnb-encoder', '--enable-amrnb-decoder', '--disable-examples') -Autoreconf
 }
 
 function build_openmpt {
@@ -333,7 +333,7 @@ function build_openmpt {
         }
     }
     $nr = 'AUTOCONF=: AUTOHEADER=: AUTOMAKE=: ACLOCAL=: AUTORECONF=: LIBTOOLIZE=:'
-    at $s 'build-wf' @("--prefix=${PREFIX}", '--disable-dependency-tracking', '--disable-shared', '--enable-static', '--disable-openmpt123', '--disable-tests', '--disable-examples', '--with-zlib', '--without-mpg123', '--without-sdl2', '--without-pulseaudio', '--without-sndfile', '--without-portaudio', '--without-flac', '--disable-doxygen') -makeCmd "sed -i 's/-mthreads//g; s/-mwindows//g; s/-municode//g' Makefile && make -j$($script:INNER_JOBS) $nr"
+    at $s 'build-fl' @("--prefix=${PREFIX}", '--disable-dependency-tracking', '--disable-shared', '--enable-static', '--disable-openmpt123', '--disable-tests', '--disable-examples', '--with-zlib', '--without-mpg123', '--without-sdl2', '--without-pulseaudio', '--without-sndfile', '--without-portaudio', '--without-flac', '--disable-doxygen') -makeCmd "sed -i 's/-mthreads//g; s/-mwindows//g; s/-municode//g' Makefile && make -j$($script:INNER_JOBS) $nr"
     Copy-LibAlias @('libopenmpt', 'openmpt') 'openmpt.lib'
     $pc = "${PREFIX}/lib/pkgconfig/libopenmpt.pc"
     if (!(Test-Path $pc)) { Write-Pc 'libopenmpt' 'OpenMPT module player' '0.8.11' '-L${libdir} -lopenmpt -lstdc++' '-I${includedir}' }

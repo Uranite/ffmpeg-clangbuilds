@@ -1,6 +1,6 @@
 function build_zlib {
     enter_src 'zlib'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-wf" @('-DZLIB_BUILD_SHARED=OFF', '-DZLIB_BUILD_STATIC=ON', '-DZLIB_BUILD_TESTING=OFF')
+    cm_fresh $s "${s}/build-fl" @('-DZLIB_BUILD_SHARED=OFF', '-DZLIB_BUILD_STATIC=ON', '-DZLIB_BUILD_TESTING=OFF')
     Copy-LibAlias @('zs', 'libzs', 'zlibstatic', 'libz', 'z', 'zlib') 'z.lib'
     Copy-LibAlias @('zs', 'libzs', 'zlibstatic', 'libz', 'z', 'zlib') 'zlib.lib'
     $ver = ([regex]::Match((Get-Content -Raw "${PREFIX}/include/zlib.h"), '#define ZLIB_VERSION "([^"]+)"')).Groups[1].Value
@@ -26,13 +26,13 @@ function build_iconv {
 
 function build_brotli {
     enter_src 'brotli'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-wf" @('-DBUILD_SHARED_LIBS=OFF')
+    cm_fresh $s "${s}/build-fl" @('-DBUILD_SHARED_LIBS=OFF')
     foreach ($n in 'brotlicommon', 'brotlidec', 'brotlienc') { Copy-LibAlias @($n, "lib$n") "${n}.lib" }
 }
 
 function build_zstd {
     enter_src 'zstd'; $s = $script:SRC_DIR
-    cm_fresh "${s}/build/cmake" "${s}/build-wf" @('-DZSTD_BUILD_SHARED=OFF', '-DZSTD_BUILD_STATIC=ON', '-DZSTD_BUILD_PROGRAMS=OFF', '-DZSTD_BUILD_TESTS=OFF', '-DZSTD_BUILD_CONTRIB=OFF', '-DZSTD_LEGACY_SUPPORT=OFF')
+    cm_fresh "${s}/build/cmake" "${s}/build-fl" @('-DZSTD_BUILD_SHARED=OFF', '-DZSTD_BUILD_STATIC=ON', '-DZSTD_BUILD_PROGRAMS=OFF', '-DZSTD_BUILD_TESTS=OFF', '-DZSTD_BUILD_CONTRIB=OFF', '-DZSTD_LEGACY_SUPPORT=OFF')
     Copy-LibAlias @('zstd_static', 'zstd', 'libzstd_static', 'libzstd') 'zstd.lib'
     $ver = ([regex]::Match((Get-Content -Raw "${PREFIX}/include/zstd.h"), '#define ZSTD_VERSION_STRING "([^"]+)"')).Groups[1].Value
     Write-Pc 'libzstd' 'Zstandard compression' $ver '-L${libdir} -lzstd' '-I${includedir}'
@@ -40,7 +40,7 @@ function build_zstd {
 
 function build_xxhash {
     enter_src 'xxhash'; $s = $script:SRC_DIR
-    cm_fresh "${s}/build/cmake" "${s}/build-wf" @('-DBUILD_SHARED_LIBS=OFF', '-DXXHASH_BUILD_XXHSUM=OFF')
+    cm_fresh "${s}/build/cmake" "${s}/build-fl" @('-DBUILD_SHARED_LIBS=OFF', '-DXXHASH_BUILD_XXHSUM=OFF')
     Copy-LibAlias @('xxhash', 'libxxhash') 'xxhash.lib'
     $ver = ([regex]::Match((Get-Content -Raw "${PREFIX}/include/xxhash.h"), '#define XXH_VERSION_RELEASE (\d+)')).Groups[1].Value
     Write-Pc 'libxxhash' 'xxHash fast hash algorithm' '0.8.3' '-L${libdir} -lxxhash' '-I${includedir}'
@@ -49,7 +49,7 @@ function build_xxhash {
 function build_xz {
     enter_src 'xz'; $s = $script:SRC_DIR
     Remove-Item -Recurse -Force -ErrorAction Ignore "${s}/tests"
-    cm_fresh $s "${s}/build-wf" @('-DBUILD_SHARED_LIBS=OFF', '-DXZ_NLS=OFF', '-DXZ_TOOL_XZ=OFF', '-DXZ_TOOL_XZDEC=OFF', '-DXZ_TOOL_LZMAINFO=OFF', '-DXZ_TOOL_LZMADEC=OFF', '-DXZ_TOOL_SCRIPTS=OFF', '-DXZ_DOC=OFF', '-DXZ_TOOL_SYMLINKS=OFF')
+    cm_fresh $s "${s}/build-fl" @('-DBUILD_SHARED_LIBS=OFF', '-DXZ_NLS=OFF', '-DXZ_TOOL_XZ=OFF', '-DXZ_TOOL_XZDEC=OFF', '-DXZ_TOOL_LZMAINFO=OFF', '-DXZ_TOOL_LZMADEC=OFF', '-DXZ_TOOL_SCRIPTS=OFF', '-DXZ_DOC=OFF', '-DXZ_TOOL_SYMLINKS=OFF')
     Copy-LibAlias @('lzma', 'liblzma') 'lzma.lib'
     $ver = '5.8.4'
     if (Test-Path "${PREFIX}/include/lzma/version.h") {
@@ -68,7 +68,7 @@ function build_xz {
 
 function build_libpng {
     enter_src 'libpng'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-wf" @('-DPNG_SHARED=OFF', '-DPNG_STATIC=ON', '-DPNG_TESTS=OFF')
+    cm_fresh $s "${s}/build-fl" @('-DPNG_SHARED=OFF', '-DPNG_STATIC=ON', '-DPNG_TESTS=OFF')
     Copy-LibAlias @('libpng_static', 'libpng', 'png_static', 'png', 'libpng16_static', 'libpng16') 'png_static.lib'
     $hdr = Get-ChildItem "${PREFIX}/include" -Recurse -Filter 'png.h' | Select-Object -First 1
     $ver = ([regex]::Match((Get-Content -Raw $hdr.FullName), '#define PNG_LIBPNG_VER_STRING "([^"]+)"')).Groups[1].Value
@@ -104,7 +104,7 @@ function build_openssl {
     if ($tmpl.Contains('$(CC) /EP -D__ASSEMBLER__')) {
         [IO.File]::WriteAllText($tmplPath, $tmpl.Replace('$(CC) /EP -D__ASSEMBLER__', '$(CC) -E -D__ASSEMBLER__'), [Text.UTF8Encoding]::new($false))
     }
-    $cnfDir = "${s}/wf-local-cnf"
+    $cnfDir = "${s}/fl-local-cnf"
     New-Item -ItemType Directory -Force $cnfDir | Out-Null
     @'
 my %targets = (
@@ -140,7 +140,7 @@ my %targets = (
         build_scheme => add("VC-common", { separator => undef }),
     },
 );
-'@ | Set-Content "${cnfDir}/wf-clang-win64.conf" -Encoding ascii
+'@ | Set-Content "${cnfDir}/fl-clang-win64.conf" -Encoding ascii
 
     $nmake = "${MSVC_DIR}/bin/Hostx64/x64/nmake.exe".Replace('/', '\')
     $oldCnf = $env:OPENSSL_LOCAL_CONFIG_DIR
@@ -168,21 +168,21 @@ my %targets = (
 
 function build_ogg {
     enter_src 'ogg'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-wf" @('-DBUILD_SHARED_LIBS=OFF', '-DINSTALL_DOCS=OFF', '-DBUILD_TESTING=OFF')
+    cm_fresh $s "${s}/build-fl" @('-DBUILD_SHARED_LIBS=OFF', '-DINSTALL_DOCS=OFF', '-DBUILD_TESTING=OFF')
     Copy-LibAlias @('ogg', 'libogg') 'ogg.lib'
     Write-Pc 'ogg' 'ogg bitstream library' '1.3.5' '-L${libdir} -logg' '-I${includedir}'
 }
 
 function build_opus {
     enter_src 'opus'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-wf" @('-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY', '-DOPUS_BUILD_TESTING=OFF', '-DOPUS_BUILD_SHARED_LIBRARY=OFF', '-DOPUS_BUILD_PROGRAMS=OFF', '-DOPUS_ENABLE_FLOAT_API=ON', '-DOPUS_X86_PRESUME_SSE4_1=OFF', '-DOPUS_X86_PRESUME_AVX2=OFF')
+    cm_fresh $s "${s}/build-fl" @('-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY', '-DOPUS_BUILD_TESTING=OFF', '-DOPUS_BUILD_SHARED_LIBRARY=OFF', '-DOPUS_BUILD_PROGRAMS=OFF', '-DOPUS_ENABLE_FLOAT_API=ON', '-DOPUS_X86_PRESUME_SSE4_1=OFF', '-DOPUS_X86_PRESUME_AVX2=OFF')
     Copy-LibAlias @('opus', 'libopus') 'opus.lib'
     Write-Pc 'opus' 'Opus audio codec' '1.5.2' '-L${libdir} -lopus' '-I${includedir}/opus'
 }
 
 function build_vorbis {
     enter_src 'vorbis'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-wf" @('-DBUILD_SHARED_LIBS=OFF', '-DBUILD_TESTING=OFF', '-DINSTALL_DOCS=OFF')
+    cm_fresh $s "${s}/build-fl" @('-DBUILD_SHARED_LIBS=OFF', '-DBUILD_TESTING=OFF', '-DINSTALL_DOCS=OFF')
     Copy-LibAlias @('vorbis', 'libvorbis') 'vorbis.lib'
     Copy-LibAlias @('vorbisenc', 'libvorbisenc') 'vorbisenc.lib'
     Copy-LibAlias @('vorbisfile', 'libvorbisfile') 'vorbisfile.lib'
@@ -193,7 +193,7 @@ function build_vorbis {
 
 function build_theora {
     enter_src 'theora'; $s = $script:SRC_DIR
-    at $s 'build-wf' @("--prefix=${PREFIX}", '--disable-dependency-tracking', '--disable-shared', '--enable-static', '--disable-examples', '--disable-oggtest', '--disable-vorbistest', '--disable-spec', '--disable-doc', '--disable-asm') -Autoreconf
+    at $s 'build-fl' @("--prefix=${PREFIX}", '--disable-dependency-tracking', '--disable-shared', '--enable-static', '--disable-examples', '--disable-oggtest', '--disable-vorbistest', '--disable-spec', '--disable-doc', '--disable-asm') -Autoreconf
     Copy-LibAlias @('theora', 'libtheora') 'theora.lib'
     Copy-LibAlias @('theoradec', 'libtheoradec') 'theoradec.lib'
     Copy-LibAlias @('theoraenc', 'libtheoraenc') 'theoraenc.lib'
@@ -204,7 +204,7 @@ function build_theora {
 
 function build_fribidi {
     enter_src 'fribidi'; $s = $script:SRC_DIR
-    ms $s "${s}/build-wf" @('-Dbin=false', '-Ddocs=false', '-Dtests=false')
+    ms $s "${s}/build-fl" @('-Dbin=false', '-Ddocs=false', '-Dtests=false')
     $pc = "${PREFIX}/lib/pkgconfig/fribidi.pc"
     $txt = (Get-Content -Raw $pc) -replace 'Cflags:\s*', 'Cflags: -DFRIBIDI_LIB_STATIC '
     Set-Content $pc $txt -NoNewline -Encoding ascii
@@ -212,12 +212,12 @@ function build_fribidi {
 
 function build_unibreak {
     enter_src 'unibreak'; $s = $script:SRC_DIR
-    at $s 'build-wf' @("--prefix=${PREFIX}", '--disable-dependency-tracking', '--disable-shared', '--enable-static') -Autoreconf
+    at $s 'build-fl' @("--prefix=${PREFIX}", '--disable-dependency-tracking', '--disable-shared', '--enable-static') -Autoreconf
 }
 
 function build_libxml2 {
     enter_src 'libxml2'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-wf" @('-DLIBXML2_WITH_PYTHON=OFF', '-DLIBXML2_WITH_TESTS=OFF', '-DLIBXML2_WITH_PROGRAMS=OFF', '-DLIBXML2_WITH_ICONV=ON', '-DLIBXML2_WITH_LZMA=ON', '-DLIBXML2_WITH_ZLIB=ON', '-DLIBXML2_WITH_HTTP=OFF', '-DLIBXML2_WITH_MODULES=OFF', '-DLIBXML2_WITH_DEBUG=OFF', '-DLIBXML2_WITH_ICU=OFF', "-DIconv_INCLUDE_DIR=${PREFIX}/include", "-DIconv_LIBRARY=${PREFIX}/lib/iconv.lib")
+    cm_fresh $s "${s}/build-fl" @('-DLIBXML2_WITH_PYTHON=OFF', '-DLIBXML2_WITH_TESTS=OFF', '-DLIBXML2_WITH_PROGRAMS=OFF', '-DLIBXML2_WITH_ICONV=ON', '-DLIBXML2_WITH_LZMA=ON', '-DLIBXML2_WITH_ZLIB=ON', '-DLIBXML2_WITH_HTTP=OFF', '-DLIBXML2_WITH_MODULES=OFF', '-DLIBXML2_WITH_DEBUG=OFF', '-DLIBXML2_WITH_ICU=OFF', "-DIconv_INCLUDE_DIR=${PREFIX}/include", "-DIconv_LIBRARY=${PREFIX}/lib/iconv.lib")
     Copy-LibAlias @('libxml2', 'xml2') 'xml2.lib'
     $hdr = "${PREFIX}/include/libxml2/libxml/xmlversion.h"
     if (!(Test-Path $hdr)) { $hdr = (Get-ChildItem "${PREFIX}/include" -Recurse -Filter 'xmlversion.h' | Select-Object -First 1).FullName }
@@ -227,23 +227,23 @@ function build_libxml2 {
 
 function build_freetype1 {
     enter_src 'freetype1'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-wf" @('-DFT_DISABLE_HARFBUZZ=ON', '-DFT_DISABLE_BZIP2=ON')
+    cm_fresh $s "${s}/build-fl" @('-DFT_DISABLE_HARFBUZZ=ON', '-DFT_DISABLE_BZIP2=ON')
     Copy-LibAlias @('freetype', 'freetype.lib') 'freetype.lib'
 }
 
 function build_harfbuzz {
     enter_src 'harfbuzz'; $s = $script:SRC_DIR
-    ms $s "${s}/build-wf" @('-Dfreetype=enabled', '-Dglib=disabled', '-Dgobject=disabled', '-Dcairo=disabled', '-Dchafa=disabled', '-Dtests=disabled', '-Dintrospection=disabled', '-Ddocs=disabled', '-Ddoc_tests=false', '-Dutilities=disabled', '-Dgdi=enabled')
+    ms $s "${s}/build-fl" @('-Dfreetype=enabled', '-Dglib=disabled', '-Dgobject=disabled', '-Dcairo=disabled', '-Dchafa=disabled', '-Dtests=disabled', '-Dintrospection=disabled', '-Ddocs=disabled', '-Ddoc_tests=false', '-Dutilities=disabled', '-Dgdi=enabled')
 }
 
 function build_fontconfig {
     enter_src 'fontconfig'; $s = $script:SRC_DIR
-    ms $s "${s}/build-wf" @('-Ddoc=disabled', '-Diconv=enabled', '-Dxml-backend=libxml2', '-Dtools=disabled', '-Dcache-build=disabled', '-Dtests=disabled')
+    ms $s "${s}/build-fl" @('-Ddoc=disabled', '-Diconv=enabled', '-Dxml-backend=libxml2', '-Dtools=disabled', '-Dcache-build=disabled', '-Dtests=disabled')
 }
 
 function build_freetype {
     enter_src 'freetype'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-wf" @('-DFT_DISABLE_HARFBUZZ=OFF', '-DFT_REQUIRE_HARFBUZZ=ON', '-DFT_DISABLE_BZIP2=ON')
+    cm_fresh $s "${s}/build-fl" @('-DFT_DISABLE_HARFBUZZ=OFF', '-DFT_REQUIRE_HARFBUZZ=ON', '-DFT_DISABLE_BZIP2=ON')
     Copy-LibAlias @('freetype') 'freetype.lib'
     $pc = "${PREFIX}/lib/pkgconfig/freetype2.pc"
     if (Test-Path $pc) {
@@ -257,7 +257,7 @@ function build_freetype {
 
 function build_libass {
     enter_src 'libass'; $s = $script:SRC_DIR
-    ms $s "${s}/build-wf" @('-Dtest=disabled', '-Dcompare=disabled', '-Dprofile=disabled', '-Dfuzz=disabled', '-Dcheckasm=disabled', '-Dfontconfig=enabled', '-Dasm=enabled', '-Dlibunibreak=enabled', '-Ddirectwrite=enabled', "-Dc_args=${env:COMMON_CFLAGS} -Dread_file=libass_internal_read_file")
+    ms $s "${s}/build-fl" @('-Dtest=disabled', '-Dcompare=disabled', '-Dprofile=disabled', '-Dfuzz=disabled', '-Dcheckasm=disabled', '-Dfontconfig=enabled', '-Dasm=enabled', '-Dlibunibreak=enabled', '-Ddirectwrite=enabled', "-Dc_args=${env:COMMON_CFLAGS} -Dread_file=libass_internal_read_file")
 }
 
 function build_aribb24 {
@@ -268,7 +268,7 @@ function build_aribb24 {
         $bt = [IO.File]::ReadAllText($hdr).Replace('#include <unistd.h>', '#include <io.h>')
         [IO.File]::WriteAllText($hdr, $bt, [Text.UTF8Encoding]::new($false))
     }
-    $cmp = "${s}/wf-compat"
+    $cmp = "${s}/fl-compat"
     New-Item -ItemType Directory -Force $cmp | Out-Null
     @'
 #pragma once
@@ -289,13 +289,13 @@ typedef SSIZE_T ssize_t;
 #define S_IWUSR 0x0080
 #endif
 #define close _close
-int wf_aribb24_asprintf(char **out, const char *fmt, ...);
-'@ | Set-Content "${cmp}/wf-posix.h" -Encoding ascii
+int fl_aribb24_asprintf(char **out, const char *fmt, ...);
+'@ | Set-Content "${cmp}/fl-posix.h" -Encoding ascii
     @'
 #include <stdio.h>
 #include <stdarg.h>
 #include <stdlib.h>
-int wf_aribb24_asprintf(char **out, const char *fmt, ...) {
+int fl_aribb24_asprintf(char **out, const char *fmt, ...) {
     va_list ap, ap2;
     va_start(ap, fmt); va_copy(ap2, ap);
     int n = _vscprintf(fmt, ap);
@@ -308,16 +308,16 @@ int wf_aribb24_asprintf(char **out, const char *fmt, ...) {
     *out = buf;
     return n;
 }
-'@ | Set-Content "${cmp}/wf-posix.c" -Encoding ascii
-    & "${OPT}/llvm/bin/clang.exe" -O2 -fms-runtime-lib=static -c "${cmp}/wf-posix.c" -o "${cmp}/wf-posix.obj"
+'@ | Set-Content "${cmp}/fl-posix.c" -Encoding ascii
+    & "${OPT}/llvm/bin/clang.exe" -O2 -fms-runtime-lib=static -c "${cmp}/fl-posix.c" -o "${cmp}/fl-posix.obj"
     if ($LASTEXITCODE) { die 'aribb24 compat compile failed' }
     $oldCf = $env:CFLAGS
-    $env:CFLAGS = "$oldCf -Dclose=_close -Dasprintf=wf_aribb24_asprintf -include ${cmp}/wf-posix.h"
+    $env:CFLAGS = "$oldCf -Dclose=_close -Dasprintf=fl_aribb24_asprintf -include ${cmp}/fl-posix.h"
     try {
-        at $s 'build-wf' @("--prefix=${PREFIX}", '--disable-dependency-tracking', '--disable-shared', '--enable-static') -Autoreconf
+        at $s 'build-fl' @("--prefix=${PREFIX}", '--disable-dependency-tracking', '--disable-shared', '--enable-static') -Autoreconf
     } finally { $env:CFLAGS = $oldCf }
     Copy-LibAlias @('aribb24', 'libaribb24') 'aribb24.lib'
-    & "${OPT}/llvm/bin/llvm-lib.exe" "${PREFIX}/lib/aribb24.lib" "${cmp}/wf-posix.obj" "/out:${PREFIX}/lib/aribb24_merged.lib"
+    & "${OPT}/llvm/bin/llvm-lib.exe" "${PREFIX}/lib/aribb24.lib" "${cmp}/fl-posix.obj" "/out:${PREFIX}/lib/aribb24_merged.lib"
     if ($LASTEXITCODE) { die 'aribb24 lib merge failed' }
     Move-Item "${PREFIX}/lib/aribb24_merged.lib" "${PREFIX}/lib/aribb24.lib" -Force
     Write-Pc 'aribb24' 'ARIB STD-B24 caption decoding library' '1.0.4' '-L${libdir} -laribb24 -lpng_static -lz' '-I${includedir}'
@@ -331,7 +331,7 @@ function build_libwebp {
         $t = [IO.File]::ReadAllText($cpuCm).Replace('if(MSVC AND SIMD_ENABLE_FLAGS)', 'if(FALSE AND SIMD_ENABLE_FLAGS)')
         [IO.File]::WriteAllText($cpuCm, $t, [Text.UTF8Encoding]::new($false))
     }
-    cm_fresh $s "${s}/build-wf" @('-DWEBP_LINK_STATIC=ON', '-DWEBP_ENABLE_SIMD=ON', '-DWEBP_BUILD_ANIM_UTILS=OFF', '-DWEBP_BUILD_CWEBP=OFF', '-DWEBP_BUILD_DWEBP=OFF', '-DWEBP_BUILD_GIF2WEBP=OFF', '-DWEBP_BUILD_IMG2WEBP=OFF', '-DWEBP_BUILD_VWEBP=OFF', '-DWEBP_BUILD_WEBPINFO=OFF', '-DWEBP_BUILD_WEBPMUX=OFF', '-DWEBP_BUILD_EXTRAS=OFF', '-DWEBP_BUILD_LIBWEBPMUX=ON', '-DBUILD_SHARED_LIBS=OFF')
+    cm_fresh $s "${s}/build-fl" @('-DWEBP_LINK_STATIC=ON', '-DWEBP_ENABLE_SIMD=ON', '-DWEBP_BUILD_ANIM_UTILS=OFF', '-DWEBP_BUILD_CWEBP=OFF', '-DWEBP_BUILD_DWEBP=OFF', '-DWEBP_BUILD_GIF2WEBP=OFF', '-DWEBP_BUILD_IMG2WEBP=OFF', '-DWEBP_BUILD_VWEBP=OFF', '-DWEBP_BUILD_WEBPINFO=OFF', '-DWEBP_BUILD_WEBPMUX=OFF', '-DWEBP_BUILD_EXTRAS=OFF', '-DWEBP_BUILD_LIBWEBPMUX=ON', '-DBUILD_SHARED_LIBS=OFF')
     Copy-LibAlias @('webp', 'libwebp') 'webp.lib'
     Copy-LibAlias @('webpmux', 'libwebpmux') 'webpmux.lib'
     Copy-LibAlias @('webpdemux', 'libwebpdemux') 'webpdemux.lib'
@@ -343,7 +343,7 @@ function build_libwebp {
 function build_zvbi {
     enter_src 'zvbi'; $s = $script:SRC_DIR
     # zvbi never spawns threads; only locks shared state with pthread_mutex_*/pthread_once
-    $sh = "${s}/wf-win32-shim"
+    $sh = "${s}/fl-win32-shim"
     New-Item -ItemType Directory -Force "${sh}/sys" | Out-Null
     @'
 #pragma once
@@ -360,19 +360,19 @@ static inline int pthread_mutex_destroy(pthread_mutex_t *m) { DeleteCriticalSect
 static inline int pthread_mutex_lock(pthread_mutex_t *m) { EnterCriticalSection(m); return 0; }
 static inline int pthread_mutex_unlock(pthread_mutex_t *m) { LeaveCriticalSection(m); return 0; }
 static inline int pthread_mutex_trylock(pthread_mutex_t *m) { return TryEnterCriticalSection(m) ? 0 : 16; }
-int wf_zvbi_pthread_once(pthread_once_t *o, void (*fn)(void));
-#define pthread_once wf_zvbi_pthread_once
+int fl_zvbi_pthread_once(pthread_once_t *o, void (*fn)(void));
+#define pthread_once fl_zvbi_pthread_once
 '@ | Set-Content "${sh}/pthread.h" -Encoding ascii
     @'
 #include "pthread.h"
-typedef void (*wf_once_fn)(void);
-static BOOL CALLBACK wf_once_tramp(PINIT_ONCE once, PVOID param, PVOID *ctx) {
+typedef void (*fl_once_fn)(void);
+static BOOL CALLBACK fl_once_tramp(PINIT_ONCE once, PVOID param, PVOID *ctx) {
     (void)once; (void)ctx;
-    ((wf_once_fn)param)();
+    ((fl_once_fn)param)();
     return TRUE;
 }
-int wf_zvbi_pthread_once(pthread_once_t *o, void (*fn)(void)) {
-    return InitOnceExecuteOnce(o, wf_once_tramp, (PVOID)fn, NULL) ? 0 : 1;
+int fl_zvbi_pthread_once(pthread_once_t *o, void (*fn)(void)) {
+    return InitOnceExecuteOnce(o, fl_once_tramp, (PVOID)fn, NULL) ? 0 : 1;
 }
 '@ | Set-Content "${sh}/once.c" -Encoding ascii
     @'
@@ -400,15 +400,15 @@ typedef SSIZE_T ssize_t;
 #ifndef S_ISREG
 #define S_ISREG(m) (((m) & _S_IFMT) == _S_IFREG)
 #endif
-static inline int wf_strcasecmp(const char *a, const char *b) { return _stricmp(a, b); }
-static inline int wf_strncasecmp(const char *a, const char *b, size_t n) { return _strnicmp(a, b, n); }
-#define strcasecmp wf_strcasecmp
-#define strncasecmp wf_strncasecmp
-static inline struct tm *wf_localtime_r(const time_t *t, struct tm *out) { return localtime_s(out, t) ? NULL : out; }
-static inline struct tm *wf_gmtime_r(const time_t *t, struct tm *out) { return gmtime_s(out, t) ? NULL : out; }
-#define localtime_r wf_localtime_r
-#define gmtime_r wf_gmtime_r
-'@ | Set-Content "${sh}/wf_pre.h" -Encoding ascii
+static inline int fl_strcasecmp(const char *a, const char *b) { return _stricmp(a, b); }
+static inline int fl_strncasecmp(const char *a, const char *b, size_t n) { return _strnicmp(a, b, n); }
+#define strcasecmp fl_strcasecmp
+#define strncasecmp fl_strncasecmp
+static inline struct tm *fl_localtime_r(const time_t *t, struct tm *out) { return localtime_s(out, t) ? NULL : out; }
+static inline struct tm *fl_gmtime_r(const time_t *t, struct tm *out) { return gmtime_s(out, t) ? NULL : out; }
+#define localtime_r fl_localtime_r
+#define gmtime_r fl_gmtime_r
+'@ | Set-Content "${sh}/fl_pre.h" -Encoding ascii
     @'
 #pragma once
 #include <io.h>
@@ -416,7 +416,7 @@ static inline struct tm *wf_gmtime_r(const time_t *t, struct tm *out) { return g
 #include <fcntl.h>
 #include <direct.h>
 #include <sys/stat.h>
-#include <wf_pre.h>
+#include <fl_pre.h>
 #define close _close
 #define read _read
 #define write _write
@@ -442,31 +442,31 @@ static inline int gettimeofday(struct timeval *tv, void *tz) {
 }
 '@ | Set-Content "${sh}/sys/time.h" -Encoding ascii
     Set-Content "${sh}/sys/ioctl.h" -Value '#pragma once' -Encoding ascii
-    Set-Content "${sh}/strings.h" -Value "#pragma once`n#include <wf_pre.h>`n" -Encoding ascii
+    Set-Content "${sh}/strings.h" -Value "#pragma once`n#include <fl_pre.h>`n" -Encoding ascii
     @'
 #pragma once
 #include_next <sys/types.h>
-#include <wf_pre.h>
+#include <fl_pre.h>
 '@ | Set-Content "${sh}/sys/types.h" -Encoding ascii
 
     & "${OPT}/llvm/bin/clang.exe" -O2 -fms-runtime-lib=static -I"$sh" -c "${sh}/once.c" -o "${sh}/once.obj"
     if ($LASTEXITCODE) { die 'zvbi pthread_once shim compile failed' }
-    & "${OPT}/llvm/bin/llvm-lib.exe" "/out:${sh}/wf_zvbi_once.lib" "${sh}/once.obj"
+    & "${OPT}/llvm/bin/llvm-lib.exe" "/out:${sh}/fl_zvbi_once.lib" "${sh}/once.obj"
     if ($LASTEXITCODE) { die 'zvbi pthread_once shim lib failed' }
 
     $shP = posix_path $sh
-    $cf = "$env:COMMON_CFLAGS -DWIN32_LEAN_AND_MEAN -D_WINSOCKAPI_ -DNOMINMAX -D_USE_MATH_DEFINES -include ${shP}/wf_pre.h -I${shP}"
+    $cf = "$env:COMMON_CFLAGS -DWIN32_LEAN_AND_MEAN -D_WINSOCKAPI_ -DNOMINMAX -D_USE_MATH_DEFINES -include ${shP}/fl_pre.h -I${shP}"
     $ldf = "-L${PREFIX}/lib -L${sh} -fuse-ld=lld -fms-runtime-lib=static"
     $nr = 'AUTOCONF=: AUTOHEADER=: AUTOMAKE=: ACLOCAL=: LIBTOOLIZE=:'
-    at $s 'build-wf' @(
+    at $s 'build-fl' @(
         "--prefix=${PREFIX}", '--disable-dependency-tracking', '--disable-shared', '--enable-static',
         '--without-doxygen', '--without-x', '--disable-dvb', '--disable-bktr', '--disable-nls', '--disable-proxy',
         'ac_cv_lib_m_cos=yes', 'ac_cv_lib_pthread_pthread_create=yes',
-        "CFLAGS=$cf", "LDFLAGS=$ldf", 'LIBS=-lwf_zvbi_once -liconv -lws2_32'
+        "CFLAGS=$cf", "LDFLAGS=$ldf", 'LIBS=-lfl_zvbi_once -liconv -lws2_32'
     ) -Autoreconf -makeCmd "make -C src -j$($script:INNER_JOBS) $nr" -installCmd "make -C src $nr install"
 
     Copy-LibAlias @('zvbi', 'libzvbi') 'zvbi.lib'
-    $merge = @("${PREFIX}/lib/zvbi.lib", "${sh}/wf_zvbi_once.lib")
+    $merge = @("${PREFIX}/lib/zvbi.lib", "${sh}/fl_zvbi_once.lib")
     $inZip = Get-ChildItem "${PREFIX}/lib" -Filter '*zvbiinline*.lib' -File -ErrorAction Ignore | Select-Object -First 1
     if ($inZip) { $merge += $inZip.FullName }
     & "${OPT}/llvm/bin/llvm-lib.exe" $merge "/out:${PREFIX}/lib/zvbi.merged.lib"
@@ -485,7 +485,7 @@ static inline int gettimeofday(struct timeval *tv, void *tz) {
 
 function build_aribcaption {
     enter_src 'aribcaption'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-wf" @('-DARIBCC_SHARED_LIBRARY=OFF', '-DARIBCC_BUILD_TESTS=OFF', '-DBUILD_SHARED_LIBS=OFF', '-DARIBCC_USE_FREETYPE=ON', '-DARIBCC_USE_EMBEDDED_FREETYPE=OFF')
+    cm_fresh $s "${s}/build-fl" @('-DARIBCC_SHARED_LIBRARY=OFF', '-DARIBCC_BUILD_TESTS=OFF', '-DBUILD_SHARED_LIBS=OFF', '-DARIBCC_USE_FREETYPE=ON', '-DARIBCC_USE_EMBEDDED_FREETYPE=OFF')
     $l = Get-ChildItem "${PREFIX}/lib" -Filter '*aribcaption*' -File | Where-Object Extension -in '.lib', '.a' | Select-Object -First 1
     Set-LibCopy $l.FullName 'aribcaption.lib'
     $pc = "${PREFIX}/lib/pkgconfig/libaribcaption.pc"
