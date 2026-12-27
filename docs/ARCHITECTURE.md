@@ -33,7 +33,7 @@ From `https://aka.ms/vs/17/release/channel` (`VisualStudio.vsman`), the toolchai
 - `Microsoft.VC.<ver>.Tools.HostX64.TargetX64.base` (includes `nmake.exe` for OpenSSL)
 - `Microsoft.VC.<ver>.Tools.HostX64.TargetX64.Res.base`
 
-These unpack into `<root>/opt/msvc` (headers under `include/`, libraries under `lib/x64/`, host binaries under `bin/Hostx64/x64/`). Passing `--sys-msvc` uses a local Visual Studio and Windows SDK installation instead.
+These unpack into `<root>/opt/msvc` (headers under `include/`, libraries under `lib/x64/`, host binaries under `bin/Hostx64/x64/`).
 
 For MSVC C++ static runtime symbols, `libcpmt.lib`, `libconcrt.lib`, and `libvcruntime.lib` are copied into `<root>/prefix/lib` as `cpmt.lib`, `concrt.lib`, and `vcruntime.lib`. Host `shim/clang` and `shim/clang++` wrappers (placed first on `PATH` inside MSYS) rewrite any literal `-lstdc++` to `-lcpmt -lconcrt` before invoking LLVM's `clang`/`clang++`. Without this rewrite, Clang's driver translates `-lstdc++` into the MinGW-only `-Z-reserved-lib-stdc++` linker flag, triggering an `lld-link: warning: ignoring unknown argument` that FFmpeg's `configure` treats as a link failure. `Normalize-PcFile` also strips `-lstdc++` from `.pc` files. The result links the MSVC STL statically with no `MSVCP140.dll` or `vcruntime140.dll` imports.
 
@@ -127,8 +127,6 @@ The PowerShell driver uses:
 | `--deps-only` | Build and install dependencies into `<root>/prefix` without building FFmpeg |
 | `--ffmpeg-only` | Skip building dependencies and build FFmpeg against libraries already in `<root>/prefix` |
 | `--keep-going` | Keep building other libraries when one fails (skipping only those that depend on it), reporting all failures at the end |
-| `--sys-msvc` | Use a local Visual Studio + Windows SDK installation instead of unpacking Microsoft packages |
-| `--sys-deps` | Use system-installed tools where applicable (`7z.exe` for `.7z` packaging, which must already be installed). Without this flag the script is self-contained and downloads `7zr.exe` from `7-zip.org` into `<root>/opt/tools-bin/` |
 | `--llvm <dir>` | Use a custom LLVM toolchain directory (e.g. a PGO build) instead of `<root>/opt/llvm` |
 | `--update` | Re-fetch newer toolchains and refresh git trees |
 
@@ -178,7 +176,7 @@ Before packaging, builds run two checks:
 | Schedule (daily at 04:37 UTC) | `gpl`, `gpl-shared`, `lgpl`, `lgpl-shared` on FFmpeg `master` |
 | Manual (`workflow_dispatch`) | Any variant (`gpl`, `gpl-shared`, `lgpl`, `lgpl-shared`, `nonfree`, `nonfree-shared`), branch/tag (`master`, `release/9.1`, `n9.1`, etc.), with a `release` toggle (default on, publishes only when `branch` is `master` to `autobuild-...-manual` and never touches floating `latest`), plus `enable`/`disable` library lists |
 
-After verification and smoke tests pass, `package_ffmpeg` writes a `.7z` archive, a `*.manifest.json` (pinned commits of all dependencies, FFmpeg commit, and Clang version), and `checksums.sha256` into `artifacts/`. By default it creates the `.7z` using the standalone `7zr.exe` downloaded from `7-zip.org` into `<root>/opt/tools-bin/` so the build never depends on system packages; passing `--sys-deps` uses a system-installed `7z.exe` (PATH or `C:\Program Files\7-Zip`) and fails if 7-Zip is not installed. Every successful run uploads workflow artifacts. Scheduled runs publish to a dated `autobuild-*` release and update the floating `latest` release. Manual runs publish to `autobuild-*-manual` only when `branch` is `master` (other branches produce workflow artifacts only), without touching `latest`.
+After verification and smoke tests pass, `package_ffmpeg` writes a `.7z` archive, a `*.manifest.json` (pinned commits of all dependencies, FFmpeg commit, and Clang version), and `checksums.sha256` into `artifacts/`. It creates the `.7z` using the standalone `7zr.exe` downloaded from `7-zip.org` into `<root>/opt/tools-bin/` so packaging never depends on system packages. Every successful run uploads workflow artifacts. Scheduled runs publish to a dated `autobuild-*` release and update the floating `latest` release. Manual runs publish to `autobuild-*-manual` only when `branch` is `master` (other branches produce workflow artifacts only), without touching `latest`.
 
 ### SVT-AV1-Tritium Auto-Updater
 

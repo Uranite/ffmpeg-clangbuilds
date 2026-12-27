@@ -204,18 +204,6 @@ function install_deps {
         }
     }
 
-    if ($script:OPTS['sysMsvc']) {
-        $vswhere = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"
-        $inst = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-        $vc = Get-ChildItem "${inst}/VC/Tools/MSVC/*" -Directory | Sort-Object Name -Descending | Select-Object -First 1
-        $sdkRoot = 'C:/Program Files (x86)/Windows Kits/10'
-        $sdkV = (Get-ChildItem "${sdkRoot}/Include" -Directory | Sort-Object Name -Descending | Select-Object -First 1).Name
-        $script:MSVC_DIR = $vc.FullName.Replace('\', '/')
-        $script:SDK_INC = (@('ucrt', 'um', 'shared', 'winrt').ForEach{ "${sdkRoot}/Include/${sdkV}/${_}" }) -join ';'
-        $script:SDK_LIB = (@('ucrt', 'um').ForEach{ "${sdkRoot}/Lib/${sdkV}/${_}/x64" }) -join ';'
-        return
-    }
-
     if (!(find_perl)) {
         stage perl {
             $rel = curl -fsSL https://api.github.com/repos/StrawberryPerl/Perl-Dist-Strawberry/releases/latest | ConvertFrom-Json
@@ -445,20 +433,9 @@ exec "$realLlvmPosix/$drv.exe" "`${out[@]}"
 }
 
 function get_msvc_dirs {
-    if ($script:OPTS['sysMsvc']) {
-        $vswhere = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"
-        $inst = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-        $vc = Get-ChildItem "${inst}/VC/Tools/MSVC/*" -Directory | Sort-Object Name -Descending | Select-Object -First 1
-        $sdkRoot = 'C:/Program Files (x86)/Windows Kits/10'
-        $sdkV = (Get-ChildItem "${sdkRoot}/Include" -Directory | Sort-Object Name -Descending | Select-Object -First 1).Name
-        $script:MSVC_DIR = $vc.FullName.Replace('\', '/')
-        $script:SDK_INC = (@('ucrt', 'um', 'shared', 'winrt').ForEach{ "${sdkRoot}/Include/${sdkV}/${_}" }) -join ';'
-        $script:SDK_LIB = (@('ucrt', 'um').ForEach{ "${sdkRoot}/Lib/${sdkV}/${_}/x64" }) -join ';'
-    } else {
-        $script:MSVC_DIR = "${OPT}/msvc"
-        $script:SDK_INC = (@('ucrt', 'um', 'shared', 'winrt').ForEach{ "${OPT}/winsdk/include/${_}" }) -join ';'
-        $script:SDK_LIB = (@('ucrt', 'um').ForEach{ "${OPT}/winsdk/lib/${_}/x64" }) -join ';'
-    }
+    $script:MSVC_DIR = "${OPT}/msvc"
+    $script:SDK_INC = (@('ucrt', 'um', 'shared', 'winrt').ForEach{ "${OPT}/winsdk/include/${_}" }) -join ';'
+    $script:SDK_LIB = (@('ucrt', 'um').ForEach{ "${OPT}/winsdk/lib/${_}/x64" }) -join ';'
 }
 
 function setup_env {

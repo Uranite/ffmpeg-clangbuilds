@@ -90,8 +90,6 @@ function opts {
         lto       = $false
         depsOnly  = $false
         ffmpegOnly = $false
-        sysMsvc   = $false
-        sysDeps   = $false
         keepGoing = $false
         llvm      = ''
         toolchainOnly = $false
@@ -109,15 +107,13 @@ function opts {
         if ($job -and $i -lt 2) { continue }
         if (!$a.StartsWith('-')) { throw "unexpected argument: $a" }
         $name, $val = $a.TrimStart('-') -split '=', 2
-        if ($name -in 'update', 'clean', 'lto', 'deps-only', 'ffmpeg-only', 'sys-msvc', 'sys-deps', 'keep-going', 'toolchain-only') {
+        if ($name -in 'update', 'clean', 'lto', 'deps-only', 'ffmpeg-only', 'keep-going', 'toolchain-only') {
             switch ($name) {
                 'update' { $script:UPDATE = $true }
                 'clean' { $o.clean = $true }
                 'lto' { $o.lto = $true }
                 'deps-only' { $o.depsOnly = $true }
                 'ffmpeg-only' { $o.ffmpegOnly = $true }
-                'sys-msvc' { $o.sysMsvc = $true }
-                'sys-deps' { $o.sysDeps = $true }
                 'keep-going' { $o.keepGoing = $true }
                 'toolchain-only' { $o.toolchainOnly = $true }
             }
@@ -478,12 +474,6 @@ function Smoke-Test-Ffmpeg($binDir) {
 }
 
 function get_7z_exe {
-    if ($script:OPTS.sysDeps) {
-        $sys = Get-Command 7z -CommandType Application -ErrorAction Ignore | Select-Object -First 1 -ExpandProperty Source
-        if (!$sys -and (Test-Path 'C:\Program Files\7-Zip\7z.exe')) { $sys = 'C:\Program Files\7-Zip\7z.exe' }
-        if (!$sys) { throw '--sys-deps requires 7-Zip installed on the system (7z.exe not found)' }
-        return $sys
-    }
     $dest = "${OPT}/tools-bin/7zr.exe"
     if (!(Test-Path $dest)) {
         New-Item -ItemType Directory -Force "${OPT}/tools-bin" | Out-Null
