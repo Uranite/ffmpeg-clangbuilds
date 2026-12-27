@@ -10,8 +10,8 @@ on:
   pull_request:
     branches: [master, main]
   schedule:
-    # Daily build; adjust the minute/hour if forking so upstream infrastructure is not hit in lockstep.
-    - cron: '37 4 * * *'
+    # Weekly full build on Sundays at 04:37 UTC. SVT-AV1-Tritium updates trigger extra builds via update-svt-av1-tritium.yml.
+    - cron: '37 4 * * 0'
   workflow_dispatch:
     inputs:
       release:
@@ -217,7 +217,7 @@ jobs:
           gh release delete --cleanup-tag --yes latest || true
           for i in 1 2 3 4 5 6; do
             sleep 10
-            if gh release create latest --target "${GITHUB_SHA}" --title "Latest native Windows FFmpeg build (${{ github.event_name == 'schedule' && 'daily' || 'manual' }})" --notes-file ../notes.md *.7z checksums.sha256; then
+            if gh release create latest --target "${GITHUB_SHA}" --title "Latest native Windows FFmpeg build (${{ github.event_name == 'schedule' && 'weekly' || 'manual' }})" --notes-file ../notes.md *.7z checksums.sha256; then
               exit 0
             fi
           done

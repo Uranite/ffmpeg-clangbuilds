@@ -172,14 +172,14 @@ Before packaging, builds run two checks:
 | Trigger | Matrix |
 |---|---|
 | Push / Pull request | `gpl` (`master`) |
-| Schedule (daily at 04:37 UTC) | `gpl` on FFmpeg `master` |
+| Schedule (weekly on Sundays at 04:37 UTC) | `gpl` on FFmpeg `master` |
 | Manual (`workflow_dispatch`) | Any variant (`gpl`, `gpl-shared`, `lgpl`, `lgpl-shared`, `nonfree`, `nonfree-shared`), branch/tag (`master`, `release/9.1`, `n9.1`, etc.), with a `release` toggle (default on, publishes only when `branch` is `master` to `autobuild-...-manual` and never touches floating `latest`), plus `enable`/`disable` library lists |
 
 After verification and smoke tests pass, `package_ffmpeg` writes a `.7z` archive, a `*.manifest.json` (pinned commits of all dependencies, FFmpeg commit, and Clang version), and `checksums.sha256` into `<root>/artifacts/` (`.build/artifacts/` by default). It creates the `.7z` using the standalone `7zr.exe` downloaded from `7-zip.org` into `<root>/opt/tools-bin/` so packaging never depends on system packages. Every successful run uploads workflow artifacts. Scheduled runs publish to a dated `autobuild-*` release and update the floating `latest` release. Manual runs publish to `autobuild-*-manual` only when `branch` is `master` (other branches produce workflow artifacts only), without touching `latest`.
 
 ### SVT-AV1-Tritium Auto-Updater
 
-`.github/workflows/update-svt-av1-tritium.yml` checks `Uranite/svt-av1-tritium` (`main`) daily, updates the commit pin in `build/deps.psd1`, verifies native Windows compilation, commits the bump, and dispatches `build.yml`.
+`.github/workflows/update-svt-av1-tritium.yml` checks `Uranite/svt-av1-tritium` (`main`) daily, updates the commit pin in `build/deps.psd1`, verifies native Windows compilation, commits the bump, and dispatches `build.yml` only when the pin changed (so full builds happen weekly on schedule plus on SVT-AV1-Tritium updates).
 
 Manual update commands:
 

@@ -6,7 +6,7 @@ Clang delivers faster video encoding and decoding performance than GCC, and targ
 
 ## Releases & Variants
 
-Automated builds run daily on GitHub Actions and publish to GitHub Releases.
+Automated builds run weekly on Sundays on GitHub Actions and publish to GitHub Releases, with extra builds whenever SVT-AV1-Tritium is updated.
 
 | Variant | License | Notes |
 |---|---|---|
@@ -16,7 +16,7 @@ Automated builds run daily on GitHub Actions and publish to GitHub Releases.
 | `lgpl-shared` | LGPLv2.1+ / LGPLv3 | Shared FFmpeg DLLs without GPL-only libraries |
 | `nonfree` / `nonfree-shared` | Non-redistributable | Adds `libfdk-aac` (`--enable-nonfree`) |
 
-Daily GitHub Releases build FFmpeg `master` only and publish the `gpl` variant. Other variants (`gpl-shared`, `lgpl`, `lgpl-shared`, `nonfree`, `nonfree-shared`) can be built via **Run workflow** in the Actions tab. Each release includes `.7z` archives, `checksums.sha256`, and a `*.manifest.json` recording the exact FFmpeg, dependency, and Clang versions used.
+Weekly GitHub Releases build FFmpeg `master` only and publish the `gpl` variant. Other variants (`gpl-shared`, `lgpl`, `lgpl-shared`, `nonfree`, `nonfree-shared`) can be built via **Run workflow** in the Actions tab. Each release includes `.7z` archives, `checksums.sha256`, and a `*.manifest.json` recording the exact FFmpeg, dependency, and Clang versions used.
 
 ## Included Libraries
 
