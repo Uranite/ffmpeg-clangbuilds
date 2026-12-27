@@ -176,7 +176,7 @@ Before packaging, builds run two checks:
 
 Before compiling, `build.yml` checks for a `llvm-pgo-latest` release in this repository and passes it to `build.ps1 --llvm <dir>` if available, falling back to the official LLVM release otherwise.
 
-After verification and smoke tests pass, `package_ffmpeg` writes a `.7z` archive, a `*.manifest.json` (pinned commits of all dependencies, FFmpeg commit, and Clang version), and `checksums.sha256` into `<root>/artifacts/` (`.build/artifacts/` by default). It creates the `.7z` using the standalone `7zr.exe` downloaded from `7-zip.org` into `<root>/opt/tools-bin/` so packaging never depends on system packages. Every successful run uploads workflow artifacts. Scheduled runs publish to a dated `autobuild-*` release and update the floating `latest` release. Manual runs publish to `autobuild-*-manual` only when `branch` is `master` (other branches produce workflow artifacts only), without touching `latest`.
+After verification and smoke tests pass, `package_ffmpeg` writes a `.7z` archive, a `*.manifest.json` (pinned commits of all dependencies, FFmpeg commit, and Clang version), and `checksums.sha256` into `<root>/artifacts/` (`.build/artifacts/` by default). It creates the `.7z` using the standalone 64-bit `7za.exe` extracted from `ip7z/7zip` releases into `<root>/opt/tools-bin/` so packaging never depends on system packages. Every successful run uploads workflow artifacts. Scheduled runs publish to a dated `autobuild-*` release and update the floating `latest` release. Manual runs publish to `autobuild-*-manual` only when `branch` is `master` (other branches produce workflow artifacts only), without touching `latest`.
 
 ### PGO LLVM Toolchain (`.github/workflows/build-llvm-pgo.yml`)
 

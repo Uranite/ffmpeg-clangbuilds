@@ -475,10 +475,28 @@ function Smoke-Test-Ffmpeg($binDir) {
 }
 
 function get_7z_exe {
-    $dest = "${OPT}/tools-bin/7zr.exe"
-    if (!(Test-Path $dest)) {
-        New-Item -ItemType Directory -Force "${OPT}/tools-bin" | Out-Null
-        fetch_file 'https://www.7-zip.org/a/7zr.exe' $dest
+    $dest = "${OPT}/tools-bin/7za.exe"
+    if (Test-Path $dest) { return $dest }
+    New-Item -ItemType Directory -Force "${OPT}/tools-bin" | Out-Null
+    $tmp = "${ROOT}/tmp/7z-stage"
+    Remove-Item -Recurse -Force -ErrorAction Ignore $tmp
+    New-Item -ItemType Directory -Force $tmp | Out-Null
+    try {
+        $body = curl -fsSL 'https://github.com/ip7z/7zip/releases/latest'
+        if ($LASTEXITCODE) { throw 'failed to resolve latest 7-Zip release' }
+        $m = [regex]::Match(($body -join "`n"), '/releases/tag/(\d+\.\d+)')
+        if (!$m.Success) { throw 'could not parse 7-Zip release version' }
+        $ver = $m.Groups[1].Value
+        $compact = $ver -replace '\.', ''
+        $zr = "${tmp}/7zr.exe"
+        $extra = "${tmp}/7z-extra.7z"
+        fetch_file "https://github.com/ip7z/7zip/releases/download/${ver}/7zr.exe" $zr
+        fetch_file "https://github.com/ip7z/7zip/releases/download/${ver}/7z${compact}-extra.7z" $extra
+        & $zr e -y "-o${tmp}" $extra 'x64/7za.exe' | Out-Null
+        if ($LASTEXITCODE -or !(Test-Path "${tmp}/7za.exe")) { throw 'failed to extract x64/7za.exe' }
+        Move-Item -Force "${tmp}/7za.exe" $dest
+    } finally {
+        Remove-Item -Recurse -Force -ErrorAction Ignore $tmp
     }
     return $dest
 }
@@ -523,7 +541,7 @@ function package_ffmpeg {
     $sevenZip = get_7z_exe
     Push-Location "${ROOT}/pkgroot"
     try {
-        & $sevenZip a -mx9 -m0=LZMA:d=128m -ms=on -mmt=2 "$outFile" $buildName | Out-Host
+        & $sevenZip a -mx9 -m0=LZMA:d=256m -ms=on -mmt=2 "$outFile" $buildName | Out-Host
         if ($LASTEXITCODE -or !(Test-Path $outFile)) { throw "7z archive creation failed ($LASTEXITCODE)" }
     } finally { Pop-Location }
 

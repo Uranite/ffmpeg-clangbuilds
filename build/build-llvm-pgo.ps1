@@ -325,15 +325,33 @@ if (!$SkipPackage) {
     $artDir = "${Root}/artifacts"
     New-Item -ItemType Directory -Force $artDir | Out-Null
     $manifest | ConvertTo-Json -Depth 3 | Set-Content "${artDir}/${pkgName}.manifest.json" -Encoding utf8
-    $sevenZip = "${OPT}/tools-bin/7zr.exe"
+    $sevenZip = "${OPT}/tools-bin/7za.exe"
     if (!(Test-Path $sevenZip)) {
         New-Item -ItemType Directory -Force "${OPT}/tools-bin" | Out-Null
-        & curl.exe -fsSL https://www.7-zip.org/a/7zr.exe -o $sevenZip
-        if ($LASTEXITCODE) { throw "failed to download 7zr.exe" }
+        $zTmp = "${WorkDir}/7z-stage"
+        Remove-Item -Recurse -Force -ErrorAction Ignore $zTmp
+        New-Item -ItemType Directory -Force $zTmp | Out-Null
+        try {
+            $zBody = & curl.exe -fsSL 'https://github.com/ip7z/7zip/releases/latest'
+            if ($LASTEXITCODE) { throw 'failed to resolve latest 7-Zip release' }
+            $zm = [regex]::Match(($zBody -join "`n"), '/releases/tag/(\d+\.\d+)')
+            if (!$zm.Success) { throw 'could not parse 7-Zip release version' }
+            $zVer = $zm.Groups[1].Value
+            $zCompact = $zVer -replace '\.', ''
+            & curl.exe -fsSL "https://github.com/ip7z/7zip/releases/download/${zVer}/7zr.exe" -o "${zTmp}/7zr.exe"
+            if ($LASTEXITCODE) { throw 'failed to download 7zr.exe' }
+            & curl.exe -fsSL "https://github.com/ip7z/7zip/releases/download/${zVer}/7z${zCompact}-extra.7z" -o "${zTmp}/7z-extra.7z"
+            if ($LASTEXITCODE) { throw 'failed to download 7z-extra.7z' }
+            & "${zTmp}/7zr.exe" e -y "-o${zTmp}" "${zTmp}/7z-extra.7z" 'x64/7za.exe' | Out-Null
+            if ($LASTEXITCODE -or !(Test-Path "${zTmp}/7za.exe")) { throw 'failed to extract x64/7za.exe' }
+            Move-Item -Force "${zTmp}/7za.exe" $sevenZip
+        } finally {
+            Remove-Item -Recurse -Force -ErrorAction Ignore $zTmp
+        }
     }
     Push-Location "${WorkDir}/pkg"
     try {
-        & $sevenZip a -mx9 -m0=LZMA:d=128m -ms=on -mmt=2 "${artDir}/${pkgName}.7z" $pkgName | Out-Host
+        & $sevenZip a -mx9 -m0=LZMA:d=256m -ms=on -mmt=2 "${artDir}/${pkgName}.7z" $pkgName | Out-Host
         if ($LASTEXITCODE -or !(Test-Path "${artDir}/${pkgName}.7z")) { throw "7z archive creation failed" }
     } finally { Pop-Location }
     $sums = @(Get-FileHash "${artDir}/${pkgName}.7z" -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLowerInvariant())  $(Split-Path -Leaf $_.Path)" })
