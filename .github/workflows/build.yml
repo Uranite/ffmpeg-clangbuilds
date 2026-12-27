@@ -172,7 +172,7 @@ jobs:
             echo "- Requires Windows 10 / 11 (UCRT is part of the OS). No \`libgcc_s_seh\`, \`libstdc++-6\` or \`libwinpthread\` DLLs required."
             echo "- Includes SVT-AV1-Tritium (\`Uranite/svt-av1-tritium\`) with Tritium FFmpeg wrapper patches, dav1d, aom, libvpx, x264, x265, rav1e, vvenc, libplacebo, Vulkan, OpenCL, AMF, ffnvcodec (NVENC/NVDEC), oneVPL (QSV), libass, SDL2 (\`ffplay\`), schannel, and more."
             echo
-            echo "| Archive | Variant | FFmpeg ref | FFmpeg commit | Clang |"
+            echo "| Archive | Variant | FFmpeg ref | FFmpeg commit | LLVM |"
             echo "|---|---|---|---|---|"
             for m in *.manifest.json; do
               [ -e "$m" ] || continue
@@ -181,8 +181,8 @@ jobs:
               v=$(jq -r '.variant' "$m")
               b=$(jq -r '.branch' "$m")
               fc=$(jq -r '.ffmpegCommit[:10]' "$m")
-              cc=$(jq -r '.compiler' "$m" | sed 's/ | / /g')
-              echo "| \`$(basename "$archive")\` | $v | \`$b\` | \`$fc\` | ${cc//|/\\|} |"
+              cc=$(jq -r '.compiler' "$m" | sed -E 's/^.*clang version ([^ ]+).*/\1/')
+              echo "| \`$(basename "$archive")\` | $v | \`$b\` | \`$fc\` | $cc |"
             done
             echo
             echo "### Verification"
