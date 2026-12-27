@@ -139,6 +139,11 @@ function Copy-ToolchainExtras($buildDir, $toDir) {
     foreach ($dll in Get-ChildItem "${buildDir}/bin" -Filter '*.dll' -File -ErrorAction Ignore) {
         Copy-Item -Force $dll.FullName "${toDir}/bin"
     }
+    foreach ($tool in 'clang', 'clang++', 'lld-link', 'llvm-ar', 'llvm-lib', 'llvm-nm', 'llvm-ranlib', 'llvm-strip', 'llvm-rc', 'llvm-mt', 'llvm-profdata', 'llvm-strings', 'llvm-objcopy', 'llvm-objdump', 'llvm-dlltool', 'llvm-readobj', 'llvm-link', 'opt') {
+        if (!(Test-Path "${toDir}/bin/$tool.exe") -and (Test-Path "$LLVM0/bin/$tool.exe")) {
+            Copy-Item -Force "$LLVM0/bin/$tool.exe" "${toDir}/bin/$tool.exe"
+        }
+    }
     foreach ($destRoot in @($buildDir, $toDir)) {
         if ((Test-Path "${buildDir}/lib/clang") -and ($destRoot -ne $buildDir)) {
             New-Item -ItemType Directory -Force "${destRoot}/lib" | Out-Null
@@ -173,6 +178,10 @@ $useStage0 = (!$FullBootstrap) -and ($llvm0Ver -eq $Version)
 if ($useStage0) {
     log "Stage 0 already matches LLVM $Version; skipping Stage 1 bootstrap"
     $s1Bin = "${LLVM0}/bin"
+    $llvm0Rt = (Get-ChildItem "${LLVM0}/lib/clang" -Directory | Sort-Object Name -Descending | Select-Object -First 1).FullName
+    New-Item -ItemType Directory -Force "${llvm0Rt}/lib/x86_64-pc-windows-msvc" | Out-Null
+    Copy-Item -Force "${rtLibDir}/clang_rt.profile-x86_64.lib" "${llvm0Rt}/lib/x86_64-pc-windows-msvc/clang_rt.profile.lib"
+    Copy-Item -Force "${rtLibDir}/clang_rt.builtins-x86_64.lib" "${llvm0Rt}/lib/x86_64-pc-windows-msvc/clang_rt.builtins.lib"
     $commonProf = @(
         "-DCMAKE_C_COMPILER=${s1Bin}/clang.exe",
         "-DCMAKE_CXX_COMPILER=${s1Bin}/clang++.exe",
@@ -215,7 +224,7 @@ $stage2Flags = $commonProf + @(
     "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static",
     "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -fms-runtime-lib=static"
 )
-Invoke-CMakeBuild 'stage2' $s2Dir $stage2Flags @('clang', 'lld', 'llvm-readobj', 'llvm-lib', 'llvm-ar', 'llvm-ranlib', 'llvm-nm', 'llvm-rc', 'llvm-strip', 'llvm-strings', 'llvm-objdump', 'llvm-objcopy', 'llvm-dlltool', 'llvm-mt')
+Invoke-CMakeBuild 'stage2' $s2Dir $stage2Flags @('clang', 'lld', 'opt', 'llvm-readobj', 'llvm-lib', 'llvm-ar', 'llvm-ranlib', 'llvm-nm', 'llvm-rc', 'llvm-strip', 'llvm-strings', 'llvm-objdump', 'llvm-objcopy', 'llvm-dlltool')
 
 $s2Inst = "${WorkDir}/out-stage2"
 Copy-ToolchainExtras $s2Dir "${s2Inst}"
@@ -283,7 +292,7 @@ $stage3Flags = $commonProf + @(
     "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static",
     "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -fms-runtime-lib=static"
 )
-$finalTools = @('clang', 'lld', 'llvm-ar', 'llvm-lib', 'llvm-nm', 'llvm-ranlib', 'llvm-strip', 'llvm-rc', 'llvm-mt', 'llvm-profdata', 'llvm-strings', 'llvm-objcopy', 'llvm-objdump', 'llvm-dlltool', 'llvm-readobj', 'llvm-link', 'opt', 'llvm-config', 'llvm-tblgen', 'clang-tblgen')
+$finalTools = @('clang', 'lld', 'llvm-ar', 'llvm-lib', 'llvm-nm', 'llvm-ranlib', 'llvm-strip', 'llvm-rc', 'llvm-profdata', 'llvm-strings', 'llvm-objcopy', 'llvm-objdump', 'llvm-dlltool', 'llvm-readobj', 'llvm-link', 'opt', 'llvm-config', 'llvm-tblgen', 'clang-tblgen')
 Invoke-CMakeBuild 'stage3' $s3Dir $stage3Flags $finalTools
 
 $s3Inst = "${WorkDir}/out-stage3"
