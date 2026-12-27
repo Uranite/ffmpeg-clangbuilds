@@ -327,7 +327,7 @@ function setup_msys {
         Remove-Item -Recurse -Force -ErrorAction Ignore "$m/usr/lib/pkgconfig"
         foreach ($p in $script:MSYS_PKGS) {
             $f = "$m/$p"
-            curl -fL --retry 8 --retry-all-errors -C - --connect-timeout 20 "https://repo.msys2.org/msys/x86_64/$p" -o $f
+            curl -fsSL --retry 8 --retry-all-errors -C - --connect-timeout 20 "https://repo.msys2.org/msys/x86_64/$p" -o $f
             if ($LASTEXITCODE) { throw "MSYS2 package download failed: $p" }
             $tar = "$m/$p.tar"
             & "${OPT}/zstd/zstd.exe" -q -f -d $f -o $tar
@@ -354,7 +354,7 @@ function setup_msys {
     # host gettext m4 macros (AM_GNU_GETTEXT, AM_ICONV_LINK) for autoreconf; only .m4/share files are extracted
     if (!(Test-Path "${MSYS}/usr/share/aclocal/gettext.m4")) {
         $gt = "${CACHE}/gettext-full.pkg.tar.zst"
-        curl -fL --retry 6 --retry-all-errors -C - --connect-timeout 20 "https://repo.msys2.org/msys/x86_64/gettext-0.22.5-1-x86_64.pkg.tar.zst" -o $gt
+        curl -fsSL --retry 6 --retry-all-errors -C - --connect-timeout 20 "https://repo.msys2.org/msys/x86_64/gettext-0.22.5-1-x86_64.pkg.tar.zst" -o $gt
         if ($LASTEXITCODE -eq 0) {
             expand_pkg $gt $MSYS @('usr/share/aclocal')
             Remove-Item $gt -Force -ErrorAction Ignore
@@ -375,12 +375,12 @@ function setup_msys {
     }
     if (!(Test-Path "${MSYS}/usr/bin/gperf.exe")) {
         $gp = "${CACHE}/gperf.pkg.tar.zst"
-        curl -fL --retry 8 --retry-all-errors -C - --connect-timeout 20 "https://repo.msys2.org/msys/x86_64/gperf-3.3-1-x86_64.pkg.tar.zst" -o $gp
+        curl -fsSL --retry 8 --retry-all-errors -C - --connect-timeout 20 "https://repo.msys2.org/msys/x86_64/gperf-3.3-1-x86_64.pkg.tar.zst" -o $gp
         & $fetchMsysPkg 'gperf' $gp
     }
     if (!(Test-Path "${MSYS}/usr/bin/msys-stdc++-6.dll")) {
         $gl = "${CACHE}/gcc-libs.pkg.tar.zst"
-        curl -fL --retry 8 --retry-all-errors -C - --connect-timeout 20 "https://repo.msys2.org/msys/x86_64/gcc-libs-16.2.0-1-x86_64.pkg.tar.zst" -o $gl
+        curl -fsSL --retry 8 --retry-all-errors -C - --connect-timeout 20 "https://repo.msys2.org/msys/x86_64/gcc-libs-16.2.0-1-x86_64.pkg.tar.zst" -o $gl
         if ($LASTEXITCODE -eq 0) { & $fetchMsysPkg 'gcc-libs' $gl @('usr/bin/msys-gcc_s-seh-1.dll', 'usr/bin/msys-stdc++-6.dll') }
     }
     if (Test-Path "${MSYS}/usr/bin/gperf.exe") {
