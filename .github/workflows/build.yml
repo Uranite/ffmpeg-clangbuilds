@@ -164,29 +164,42 @@ jobs:
           sha256sum *.7z > checksums.sha256
 
           {
-            echo "## ffmpeg-clangbuilds native Windows builds (Clang + MSVC/UCRT, built on windows-latest)"
+            echo "Extract the \`.7z\` archive and run \`ffmpeg\`, \`ffprobe\`, or \`ffplay\` from \`bin/\`."
             echo
-            echo "Built 100% natively on Windows with LLVM \`clang\`/\`clang++\`, \`lld-link\`, \`llvm-ar\` and Microsoft MSVC static CRT (\`/MT\` / \`libcmt\`/\`libcpmt\`) and Windows SDK headers/libs."
-            echo
-            echo "- **No MSYS2**, no MinGW CRT, no cross-compilation, no WSL2, no Docker."
-            echo "- Requires Windows 10 / 11 (UCRT is part of the OS). No \`libgcc_s_seh\`, \`libstdc++-6\` or \`libwinpthread\` DLLs required."
-            echo "- Includes SVT-AV1-Tritium (\`Uranite/svt-av1-tritium\`) with Tritium FFmpeg wrapper patches, dav1d, aom, libvpx, x264, x265, rav1e, vvenc, libplacebo, Vulkan, OpenCL, AMF, ffnvcodec (NVENC/NVDEC), oneVPL (QSV), libass, SDL2 (\`ffplay\`), schannel, and more."
-            echo
-            echo "| Archive | Variant | FFmpeg ref | FFmpeg commit | LLVM |"
+            echo "| Archive | Variant | FFmpeg | SVT-AV1-Tritium | LLVM |"
             echo "|---|---|---|---|---|"
             for m in *.manifest.json; do
               [ -e "$m" ] || continue
               archive="${m%.manifest.json}.7z"
               [ -f "$archive" ] || continue
               v=$(jq -r '.variant' "$m")
+              case "$v" in
+                gpl)            v_label="GPL (static)" ;;
+                gpl-shared)     v_label="GPL (shared)" ;;
+                lgpl)           v_label="LGPL (static)" ;;
+                lgpl-shared)    v_label="LGPL (shared)" ;;
+                nonfree)        v_label="Non-free (static)" ;;
+                nonfree-shared) v_label="Non-free (shared)" ;;
+                *)              v_label="$v" ;;
+              esac
               b=$(jq -r '.branch' "$m")
-              fc=$(jq -r '.ffmpegCommit[:10]' "$m")
+              fc=$(jq -r '.ffmpegCommit // empty' "$m")
+              if [[ -n "$fc" ]]; then
+                ff_cell="\`$b\` ([\`${fc:0:7}\`](https://github.com/FFmpeg/FFmpeg/commit/${fc}))"
+              else
+                ff_cell="\`$b\`"
+              fi
+              svt=$(jq -r '.dependencies.svtav1 // empty' "$m")
+              if [[ -n "$svt" ]]; then
+                svt_cell="[\`${svt:0:7}\`](https://github.com/Uranite/svt-av1-tritium/commit/${svt})"
+              else
+                svt_cell="—"
+              fi
               cc=$(jq -r '.compiler' "$m" | sed -E 's/^.*clang version ([^ ]+).*/\1/')
-              echo "| \`$(basename "$archive")\` | $v | \`$b\` | \`$fc\` | $cc |"
+              echo "| \`$(basename "$archive")\` | $v_label | $ff_cell | $svt_cell | $cc |"
             done
             echo
-            echo "### Verification"
-            echo "Checksums are in \`checksums.sha256\` (\`sha256sum -c checksums.sha256\`). Exact dependency pins per build are in the \`*.manifest.json\` files attached."
+            echo "See \`checksums.sha256\` for SHA-256 checksums and \`*.manifest.json\` for exact dependency versions."
           } > ../notes.md
           cat ../notes.md
 
