@@ -249,7 +249,7 @@ Remove-Item Env:LLVM_PROFILE_FILE -ErrorAction Ignore
 $rawFiles = @(Get-ChildItem -Path $profDir -Filter '*.profraw' -File -ErrorAction Ignore | ForEach-Object FullName)
 log "Collected $($rawFiles.Count) .profraw profile files"
 if ($rawFiles.Count -lt 10) { throw "too few profraw files generated ($($rawFiles.Count))" }
-& $profdataExe merge -output="$profData" @rawFiles
+& $profdataExe merge --sparse=true -output="$profData" @rawFiles
 if ($LASTEXITCODE) { throw "llvm-profdata merge failed ($LASTEXITCODE)" }
 log "Merged profile size: $((Get-Item $profData).Length) bytes"
 
