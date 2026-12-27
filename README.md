@@ -46,16 +46,17 @@ Archives (`.7z`, plus `*.manifest.json` and `checksums.sha256`) are written to `
 |---|---|
 | `--variant <name>` | `gpl` (default), `gpl-shared`, `lgpl`, `lgpl-shared`, `nonfree`, `nonfree-shared` |
 | `--branch <ref>` | Git branch or tag to build (default: `master`) |
+| `--native` / `--no-native` | Compile for the CPU running the build (`-march=native -mtune=native`, on by default; `--no-native` builds for generic x86-64 and is what GitHub Releases use) |
 | `--root <dir>` | Workspace directory override without spaces (default: the repository folder itself) |
 | `--jobs N` / `--inner N` | Concurrent dependency builds / per-build compile threads |
 | `--enable a,b` / `--disable a,b` | Enable opt-in libraries (`whisper`, `frei0r`, etc.) or turn off specific libraries (and anything depending on them). `frei0r` (GPL variants) bundles its plugin DLLs under `bin/frei0r-1/` when enabled |
 | `--deps-only` / `--ffmpeg-only` | Build only dependencies, or build FFmpeg against an existing prefix |
 | `--clean` | Remove previous build state and staged outputs before starting |
 
-Example: build a small subset of dependencies into `prefix/` inside the repository:
+Example: build only dav1d and SVT-AV1 (plus their dependencies) and compile FFmpeg with just those enabled:
 
 ```powershell
-./build/build.ps1 --only dav1d,svtav1 --deps-only
+./build/build.ps1 --only dav1d,svtav1
 ```
 
 ## Architecture
