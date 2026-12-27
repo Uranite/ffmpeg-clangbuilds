@@ -153,17 +153,24 @@ function install_deps {
         param($d, $ver)
         $f = "${d}/zstd.zip"
         curl -fsSL "https://github.com/facebook/zstd/releases/download/v${ver}/zstd-v${ver}-win64.zip" -o $f
+        if ($LASTEXITCODE) { throw "zstd download failed ($LASTEXITCODE)" }
         unzip $f $d '^[^/]+/(zstd\.exe|zstd\.dll|libzstd\.dll)$'
         Remove-Item $f
     }
+    if ($script:OPTS.llvm) {
+        if (!(Test-Path "$script:LLVM_DIR/bin/clang.exe") -or !(Test-Path "$script:LLVM_DIR/bin/llvm-lib.exe")) {
+            throw "custom --llvm directory is missing clang.exe or llvm-lib.exe: $script:LLVM_DIR"
+        }
+    }
     foreach ($i in $script:TOOLS.Keys) {
-        if ($i -eq 'zstd' -or ($i -eq 'llvm' -and $script:LLVM_DIR -and (Test-Path "$script:LLVM_DIR/bin/clang.exe") -and (Test-Path "$script:LLVM_DIR/bin/llvm-lib.exe"))) { continue }
+        if ($i -eq 'zstd' -or ($i -eq 'llvm' -and $script:OPTS.llvm)) { continue }
         stage $i { latest $i } {
             param($d, $ver)
             $url, $null, $re, $null = $script:TOOLS[$i]
             $url = $url -f $ver
             $file = "${d}/$(Split-Path -Leaf $url)"
             curl -fsSL $url -o $file
+            if ($LASTEXITCODE) { throw "${i} download failed: $url" }
             switch -Regex ($url) {
                 '\.zip$' { unzip $file $d $re }
                 '\.tar\.zst$' {
@@ -171,7 +178,9 @@ function install_deps {
                     $take = $script:LLVM_EXES.ForEach{ "${top}/bin/${_}.exe" }
                     $tar = "${d}/llvm.tar"
                     & "${OPT}/zstd/zstd.exe" -q -f -d --long=30 --memory=1024MB $file -o $tar
+                    if ($LASTEXITCODE) { throw "${i} zstd decompress failed ($LASTEXITCODE)" }
                     & "$env:SystemRoot/System32/tar.exe" -xf $tar -C $d --strip-components 1 $take "${top}/lib/clang"
+                    if ($LASTEXITCODE) { throw "${i} tar extract failed ($LASTEXITCODE)" }
                     Remove-Item $tar -Force
                 }
                 '\.msi$' {
@@ -220,7 +229,7 @@ function install_deps {
             $url = "https://github.com/StrawberryPerl/Perl-Dist-Strawberry/releases/download/${tag}/strawberry-perl-${ver}-64bit-portable.zip"
             & { $PSNativeCommandUseErrorActionPreference = $false; curl -fL --retry 5 --retry-all-errors --speed-limit 2048 --speed-time 20 --connect-timeout 20 -sS $url -o "${d}/perl.zip" }
             if ($LASTEXITCODE) { throw "Strawberry Perl download failed" }
-            unzip "${d}/perl.zip" $d '^(perl/|c/)'
+            unzip "${d}/perl.zip" $d '^((?:perl|c)/.+)$'
             Remove-Item "${d}/perl.zip"
         }
     }
@@ -228,8 +237,10 @@ function install_deps {
 
     stage msvc {
         curl -fsSL https://aka.ms/vs/17/release/channel -o "${CACHE}/fl_vs_channel"
+        if ($LASTEXITCODE) { throw "VS channel manifest download failed" }
         $url = ((Get-Content -Raw "${CACHE}/fl_vs_channel" | ConvertFrom-Json -AsHashtable).channelItems | Where-Object id -EQ 'Microsoft.VisualStudio.Manifests.VisualStudio').payloads[0].url
         curl -fsSL $url -o "${CACHE}/fl_vs_manifest"
+        if ($LASTEXITCODE) { throw "VS package manifest download failed" }
         $script:VSPKGS = (Get-Content -Raw "${CACHE}/fl_vs_manifest" | ConvertFrom-Json -AsHashtable).packages
         Remove-Item "${CACHE}/fl_vs_channel"
         @(($script:VSPKGS | Where-Object id -EQ 'Microsoft.VisualCpp.CRT.Headers').dependencies.Keys)[0] -replace '^Microsoft\.VC\.|\.CRT.*'
@@ -238,7 +249,9 @@ function install_deps {
         foreach ($i in 'CRT.Headers.base', 'CRT.x64.Desktop.base', 'CRT.x64.Store.base', 'Tools.HostX64.TargetX64.base', 'Tools.HostX64.TargetX64.Res.base') {
             $id = "Microsoft.VC.${ver}.${i}"
             $url = @(($script:VSPKGS | Where-Object id -EQ $id).payloads | Where-Object fileName -In "${id}.vsix", "${id}.enu.vsix")[0].url
+            Remove-Item -Force -ErrorAction Ignore "${d}/vsix.zip"
             curl -fsSL $url -o "${d}/vsix.zip"
+            if ($LASTEXITCODE) { throw "MSVC package download failed: $id" }
             unzip "${d}/vsix.zip" $d '^Contents/VC/Tools/MSVC/[^/]+/(.+)$'
         }
         Remove-Item "${d}/vsix.zip"
@@ -250,8 +263,10 @@ function install_deps {
     } {
         param($d, $ver)
         curl -fsSL "${nuget}/${ver}/microsoft.windows.sdk.cpp.${ver}.nupkg" -o "${d}/nupkg1.zip"
+        if ($LASTEXITCODE) { throw "Windows SDK headers download failed ($ver)" }
         unzip "${d}/nupkg1.zip" "${d}/include" '^c/Include/[^/]+/(.+)$'
         curl -fsSL "${nuget}.x64/${ver}/microsoft.windows.sdk.cpp.x64.${ver}.nupkg" -o "${d}/nupkg2.zip"
+        if ($LASTEXITCODE) { throw "Windows SDK x64 libs download failed ($ver)" }
         unzip "${d}/nupkg2.zip" "${d}/lib" '^c/((?:ucrt|um)/x64/.+)$'
         Remove-Item "${d}/nupkg1.zip", "${d}/nupkg2.zip"
     }
@@ -305,8 +320,10 @@ function setup_msys {
         foreach ($p in $script:MSYS_PKGS) {
             $f = "$m/$p"
             curl -fL --retry 8 --retry-all-errors -C - --connect-timeout 20 "https://repo.msys2.org/msys/x86_64/$p" -o $f
+            if ($LASTEXITCODE) { throw "MSYS2 package download failed: $p" }
             $tar = "$m/$p.tar"
             & "${OPT}/zstd/zstd.exe" -q -f -d $f -o $tar
+            if ($LASTEXITCODE) { throw "MSYS2 package decompress failed: $p" }
             if ($p -like 'pkgconf-*') {
                 & "$env:SystemRoot/System32/tar.exe" -xf $tar -C $m --exclude='./.PKGINFO' 'usr/share/aclocal' 2>$null
             } elseif ($p -like 'gettext-*') {
@@ -314,6 +331,7 @@ function setup_msys {
             } else {
                 & "$env:SystemRoot/System32/tar.exe" -xf $tar -C $m --exclude='./.PKGINFO' --exclude='usr/lib/pkgconfig' --exclude='usr/lib/libltdl*' --exclude='usr/bin/envsubst.exe' --exclude='usr/bin/msg*.exe' --exclude='usr/bin/xgettext.exe' --exclude='usr/bin/gettext.exe' --exclude='usr/bin/ngettext.exe' 2>$null
             }
+            if ($LASTEXITCODE) { throw "MSYS2 package extract failed: $p" }
             Remove-Item $f, $tar -Force -ErrorAction Ignore
         }
         Remove-Item -Recurse -Force -ErrorAction Ignore "$m/usr/lib/pkgconfig"
@@ -415,7 +433,7 @@ out=()
 for a in "`$@"; do
     case "`$a" in
         -lstdc++) out+=(-lcpmt -lconcrt) ;;
-        -lstdc++exp|-lc++abi|-lc++|*-pthread*) ;;
+        -lstdc++exp|-lc++abi|-lc++|-pthread|-pthreads|-lpthread*|-lwinpthread*) ;;
         *) out+=("`$a") ;;
     esac
 done
@@ -510,9 +528,10 @@ function get_msys_env {
     $libPaths += ($script:SDK_LIB_WIN_LIST | ForEach-Object { "-L$(posix_path $_)" })
     $libPaths += "-L$(posix_path $script:MSVC_LIB_WIN)"
     $llvmP = posix_path $LLVM_DIR
+    $sys32P = posix_path "${env:SystemRoot}/System32"
     $lpStr = $libPaths -join ' '
     return @"
-export PATH="/usr/bin:/bin:${shimP}:${optP}/tools-bin:${llvmP}/bin:${optP}/nasm:${optP}/cmake/bin:${optP}/ninja:${optP}/meson/bin:${optP}/pkgconf/bin:${optP}/python:${optP}/perl/perl/bin:${optP}/rust/cargo/bin:${optP}/cargo-c/bin:${gitP}:/c/Windows/System32"
+export PATH="/usr/bin:/bin:${shimP}:${optP}/tools-bin:${llvmP}/bin:${optP}/nasm:${optP}/cmake/bin:${optP}/ninja:${optP}/meson/bin:${optP}/pkgconf/bin:${optP}/python:${optP}/perl/perl/bin:${optP}/rust/cargo/bin:${optP}/cargo-c/bin:${gitP}:${sys32P}"
 export CC=clang CXX=clang++ CPP='clang -E' CXXCPP='clang++ -E'
 export AR=ar RANLIB=ranlib NM=nm STRIP=strip LD=ld OBJDUMP=objdump OBJCOPY=objcopy STRINGS=strings DLLTOOL=dlltool WINDRES='$LLVM_DIR/bin/llvm-rc.exe' RC='$LLVM_DIR/bin/llvm-rc.exe'
 export CFLAGS='$cflags' CXXFLAGS='$cxxflags'
