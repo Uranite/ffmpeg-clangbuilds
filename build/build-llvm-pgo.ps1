@@ -79,6 +79,39 @@ if ($hoText.Contains('/clang:-print-libgcc-file-name /clang:--rtlib=compiler-rt'
     [IO.File]::WriteAllText($hoPath, $hoText.Replace('/clang:-print-libgcc-file-name /clang:--rtlib=compiler-rt', '-print-libgcc-file-name --rtlib=compiler-rt'), [Text.UTF8Encoding]::new($false))
 }
 
+# Minimal static libxml2 (no iconv/lzma/zlib) for llvm-mt only
+$xml2Inst = "${WorkDir}/xml2-min"
+$xml2Pin = (Import-PowerShellDataFile "${repoRoot}/build/deps.psd1").libxml2
+$xml2Commit = if ($xml2Pin.Commit) { $xml2Pin.Commit } else { throw 'libxml2 pin missing Commit' }
+if (!(Test-Path "${xml2Inst}/lib/libxml2.lib")) {
+    $xSrcDir = "${WorkDir}/xml2-src"
+    $xTar = "${WorkDir}/xml2-src.tar.gz"
+    log "Building minimal static libxml2 for llvm-mt ($xml2Commit)"
+    if (Test-Path $xSrcDir) { Remove-Item -Recurse -Force $xSrcDir }
+    New-Item -ItemType Directory -Force $xSrcDir | Out-Null
+    & curl.exe -fL --retry 4 --connect-timeout 30 -sS "https://codeload.github.com/GNOME/libxml2/tar.gz/$xml2Commit" -o $xTar
+    if ($LASTEXITCODE) { throw "failed to download libxml2 source" }
+    & "$env:SystemRoot/System32/tar.exe" -xzf $xTar -C $xSrcDir --strip-components 1
+    if ($LASTEXITCODE) { throw "failed to extract libxml2 source" }
+    $xBuild = "${WorkDir}/xml2-build"
+    $xml2Inst = $xml2Inst.Replace('\', '/')
+    & $cmakeExe -G Ninja -S $xSrcDir -B $xBuild -DCMAKE_BUILD_TYPE=Release `
+        "-DCMAKE_C_COMPILER=$LLVM0/bin/clang.exe" '-DCMAKE_C_COMPILER_TARGET=x86_64-pc-windows-msvc' `
+        "-DCMAKE_LINKER=$LLVM0/bin/lld-link.exe" "-DCMAKE_AR=$LLVM0/bin/llvm-ar.exe" `
+        "-DCMAKE_RANLIB=$LLVM0/bin/llvm-ranlib.exe" "-DCMAKE_RC_COMPILER=$LLVM0/bin/llvm-rc.exe" "-DCMAKE_MT=$LLVM0/bin/llvm-mt.exe" `
+        '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded' "-DCMAKE_INSTALL_PREFIX=$xml2Inst" `
+        '-DBUILD_SHARED_LIBS=OFF' '-DLIBXML2_WITH_PYTHON=OFF' '-DLIBXML2_WITH_TESTS=OFF' '-DLIBXML2_WITH_PROGRAMS=OFF' `
+        '-DLIBXML2_WITH_ICONV=OFF' '-DLIBXML2_WITH_LZMA=OFF' '-DLIBXML2_WITH_ZLIB=OFF' '-DLIBXML2_WITH_HTTP=OFF' `
+        '-DLIBXML2_WITH_MODULES=OFF' '-DLIBXML2_WITH_CATALOG=OFF' '-DLIBXML2_WITH_DEBUG=OFF' '-DLIBXML2_WITH_ICU=OFF' '-DLIBXML2_WITH_HISTORY=OFF' `
+        > "${WorkDir}/configure-libxml2.log" 2>&1
+    if ($LASTEXITCODE) { Get-Content "${WorkDir}/configure-libxml2.log" -Tail 30 | ForEach-Object { Write-Host $_ }; throw 'libxml2 cmake configure failed' }
+    & $cmakeExe --build $xBuild --parallel $Jobs > "${WorkDir}/build-libxml2.log" 2>&1
+    if ($LASTEXITCODE) { Get-Content "${WorkDir}/build-libxml2.log" -Tail 30 | ForEach-Object { Write-Host $_ }; throw 'libxml2 build failed' }
+    & $cmakeExe --install $xBuild >> "${WorkDir}/build-libxml2.log" 2>&1
+    if ($LASTEXITCODE -or !(Test-Path "${xml2Inst}/lib/libxml2.lib")) { throw 'libxml2 install failed' }
+    Remove-Item -Recurse -Force -ErrorAction Ignore $xSrcDir, $xBuild, $xTar
+}
+
 function Invoke-CMakeBuild($name, $dir, $extraArgs, $buildTargets) {
     if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
     New-Item -ItemType Directory -Force $dir | Out-Null
@@ -102,7 +135,12 @@ function Invoke-CMakeBuild($name, $dir, $extraArgs, $buildTargets) {
         '-DLLVM_INCLUDE_EXAMPLES=OFF',
         '-DLLVM_INCLUDE_BENCHMARKS=OFF',
         '-DLLVM_INCLUDE_DOCS=OFF',
-        '-DLLVM_ENABLE_LIBXML2=OFF',
+        '-DLLVM_ENABLE_LIBXML2=FORCE_ON',
+        '-DLLVM_USE_STATIC_LIBXML2=ON',
+        "-DLIBXML2_INCLUDE_DIR=${xml2Inst}/include/libxml2",
+        "-DLIBXML2_LIBRARY=${xml2Inst}/lib/libxml2.lib",
+        "-DLIBXML2_STATIC_LIBRARY=${xml2Inst}/lib/libxml2.lib",
+        '-DCMAKE_DISABLE_FIND_PACKAGE_PkgConfig=TRUE',
         '-DLLVM_ENABLE_ZLIB=FORCE_ON',
         "-DZLIB_INCLUDE_DIR=${PREFIX}/include",
         "-DZLIB_LIBRARY_RELEASE=${PREFIX}/lib/z.lib",
@@ -117,7 +155,14 @@ function Invoke-CMakeBuild($name, $dir, $extraArgs, $buildTargets) {
         '-DCOMPILER_RT_BUILD_PROFILE=OFF',
         "-DCMAKE_INSTALL_PREFIX=${WorkDir}/out-$name"
     )
-    $allArgs = $base + $extraArgs
+    $allArgs = @($base + $extraArgs)
+    $hasCF = $false; $hasLD = $false
+    for ($i = 0; $i -lt $allArgs.Count; $i++) {
+        if ($allArgs[$i].StartsWith('-DCMAKE_C_FLAGS=') -or $allArgs[$i].StartsWith('-DCMAKE_CXX_FLAGS=')) { $allArgs[$i] += ' -DLIBXML_STATIC'; $hasCF = $true }
+        if ($allArgs[$i].StartsWith('-DCMAKE_EXE_LINKER_FLAGS=')) { $allArgs[$i] += ' -lbcrypt'; $hasLD = $true }
+    }
+    if (!$hasCF) { $allArgs += '-DCMAKE_C_FLAGS=-DLIBXML_STATIC', '-DCMAKE_CXX_FLAGS=-DLIBXML_STATIC' }
+    if (!$hasLD) { $allArgs += "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static -lbcrypt" }
     $logFile = "${WorkDir}/configure-$name.log"
     & $cmakeExe @allArgs > $logFile 2>&1
     if ($LASTEXITCODE) { Get-Content $logFile -Tail 40 | ForEach-Object { Write-Host $_ }; throw "[$name] cmake configure failed" }
@@ -224,7 +269,7 @@ $stage2Flags = $commonProf + @(
     "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static",
     "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -fms-runtime-lib=static"
 )
-Invoke-CMakeBuild 'stage2' $s2Dir $stage2Flags @('clang', 'lld', 'opt', 'llvm-readobj', 'llvm-lib', 'llvm-ar', 'llvm-ranlib', 'llvm-nm', 'llvm-rc', 'llvm-strip', 'llvm-strings', 'llvm-objdump', 'llvm-objcopy', 'llvm-dlltool')
+Invoke-CMakeBuild 'stage2' $s2Dir $stage2Flags @('clang', 'lld', 'opt', 'llvm-readobj', 'llvm-lib', 'llvm-ar', 'llvm-ranlib', 'llvm-nm', 'llvm-rc', 'llvm-mt', 'llvm-strip', 'llvm-strings', 'llvm-objdump', 'llvm-objcopy', 'llvm-dlltool')
 
 $s2Inst = "${WorkDir}/out-stage2"
 Copy-ToolchainExtras $s2Dir "${s2Inst}"
@@ -292,7 +337,7 @@ $stage3Flags = $commonProf + @(
     "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static",
     "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -fms-runtime-lib=static"
 )
-$finalTools = @('clang', 'lld', 'llvm-ar', 'llvm-lib', 'llvm-nm', 'llvm-ranlib', 'llvm-strip', 'llvm-rc', 'llvm-profdata', 'llvm-strings', 'llvm-objcopy', 'llvm-objdump', 'llvm-dlltool', 'llvm-readobj', 'llvm-link', 'opt', 'llvm-config', 'llvm-tblgen', 'clang-tblgen')
+$finalTools = @('clang', 'lld', 'llvm-ar', 'llvm-lib', 'llvm-nm', 'llvm-ranlib', 'llvm-strip', 'llvm-rc', 'llvm-mt', 'llvm-profdata', 'llvm-strings', 'llvm-objcopy', 'llvm-objdump', 'llvm-dlltool', 'llvm-readobj', 'llvm-link', 'opt', 'llvm-config', 'llvm-tblgen', 'clang-tblgen')
 Invoke-CMakeBuild 'stage3' $s3Dir $stage3Flags $finalTools
 
 $s3Inst = "${WorkDir}/out-stage3"
