@@ -539,7 +539,6 @@ function package_ffmpeg {
         branch = $branch
         ffmpegCommit = $ffCommit
         compiler = $clangVer
-        lto = $true
         dependencies = $depMap
     }
     $manifestPath = "${outDir}/${buildName}.manifest.json"
