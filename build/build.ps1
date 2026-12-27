@@ -87,9 +87,9 @@ function opts {
         inner     = 0
         update    = $false
         clean     = $false
-        lto       = $false
         depsOnly  = $false
         ffmpegOnly = $false
+        native    = $true
         keepGoing = $false
         llvm      = ''
         toolchainOnly = $false
@@ -107,13 +107,14 @@ function opts {
         if ($job -and $i -lt 2) { continue }
         if (!$a.StartsWith('-')) { throw "unexpected argument: $a" }
         $name, $val = $a.TrimStart('-') -split '=', 2
-        if ($name -in 'update', 'clean', 'lto', 'deps-only', 'ffmpeg-only', 'keep-going', 'toolchain-only') {
+        if ($name -in 'update', 'clean', 'deps-only', 'ffmpeg-only', 'keep-going', 'toolchain-only', 'native', 'no-native') {
             switch ($name) {
                 'update' { $script:UPDATE = $true }
                 'clean' { $o.clean = $true }
-                'lto' { $o.lto = $true }
                 'deps-only' { $o.depsOnly = $true }
                 'ffmpeg-only' { $o.ffmpegOnly = $true }
+                'native' { $o.native = $true }
+                'no-native' { $o.native = $false }
                 'keep-going' { $o.keepGoing = $true }
                 'toolchain-only' { $o.toolchainOnly = $true }
             }
@@ -202,7 +203,7 @@ function is_task_done($name) {
     if (!(Test-Path $f)) { return $false }
     try {
         $j = Get-Content -Raw $f | ConvertFrom-Json
-        return ($j.rev -eq (get_pin_rev $name) -and $j.tier -eq $script:VARIANT_INFO.Tier)
+        return ($j.rev -eq (get_pin_rev $name) -and $j.tier -eq $script:VARIANT_INFO.Tier -and $j.native -eq [bool]$script:OPTS.native)
     } catch { return $false }
 }
 
@@ -254,7 +255,7 @@ function run_child_job {
         }
         Finish-Stage
         $rev = get_pin_rev $task
-        $stateObj = @{ name = $task; rev = $rev; tier = $script:VARIANT_INFO.Tier; enable = $DAG[$task].Enable } | ConvertTo-Json
+        $stateObj = @{ name = $task; rev = $rev; tier = $script:VARIANT_INFO.Tier; enable = $DAG[$task].Enable; native = [bool]$script:OPTS.native } | ConvertTo-Json
         Set-Content -Path "${STATE}/${task}.json.part" -Value $stateObj -Encoding utf8
         Move-Item -Force "${STATE}/${task}.json.part" "${STATE}/${task}.json"
         exit 0
@@ -383,14 +384,9 @@ function build_ffmpeg {
 
     $shared = $script:VARIANT_INFO.Shared
     $staticDefs = '-DLIBXML_STATIC -DLZMA_API_STATIC -DFRIBIDI_LIB_STATIC -DCAIRO_WIN32_STATIC_BUILD -DKVZ_STATIC_LIB -DLIBSSH_STATIC -DLIBTWOLAME_STATIC -DAL_LIBTYPE_STATIC -DOPJ_STATIC -DCHROMAPRINT_NODLL -DNGHTTP2_STATICLIB -DNGHTTP3_STATICLIB -DNGTCP2_STATICLIB -DZMQ_NO_EXPORT -DZMQ_STATIC -DPSL_STATIC -DXML_STATIC -DVNDisablePublicAPI -DVNDisablePipelineAPI'
-    $cf = "${env:COMMON_CFLAGS} $staticDefs -I${PREFIX}/include"
+    $cf = "${env:COMMON_CFLAGS} $staticDefs -I${PREFIX}/include -flto=full"
     $cxxf = $cf
-    $ldf = "-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static"
-    if ($script:OPTS.lto) {
-        $cf += ' -flto=full'
-        $cxxf += ' -flto=full'
-        $ldf += ' -flto=full'
-    }
+    $ldf = "-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static -flto=full -Wl,-opt:lldlto=3,-opt:icf,-opt:ref"
 
 
     if (Test-Path $STAGE) { Remove-Item -Recurse -Force $STAGE }
@@ -401,10 +397,10 @@ function build_ffmpeg {
         "--prefix=${STAGE}", '--target-os=win32', '--arch=x86_64', '--enable-network',
         '--cc=clang', '--cxx=clang++', '--ar=llvm-ar', '--nm=llvm-nm', '--ranlib=llvm-ranlib', '--strip=llvm-strip',
         '--pkg-config-flags=--static', '--enable-version3', '--disable-debug',
+        '--enable-lto=full',
         "--extra-cflags=${cf}", "--extra-cxxflags=${cxxf}", "--extra-ldflags=${ldf}"
     ))
 
-    if ($script:OPTS.lto) { $cfgArgs.Add('--enable-lto=full') }
     if ($shared) {
         $cfgArgs.Add('--enable-shared')
         $cfgArgs.Add('--disable-static')
@@ -485,7 +481,7 @@ function get_7z_exe {
 function package_ffmpeg {
     $branch = $script:OPTS.branch
     $safeBranch = ($branch -replace '[^A-Za-z0-9_.-]', '-')
-    $variant = $script:OPTS.variant + $(if ($script:OPTS.lto) { '-lto' } else { '' })
+    $variant = $script:OPTS.variant
     $buildName = "ffmpeg-llvm-${safeBranch}-win64-${variant}"
     $pkgRoot = "${ROOT}/pkgroot/${buildName}"
     Remove-Item -Recurse -Force -ErrorAction Ignore "${ROOT}/pkgroot"
@@ -545,7 +541,7 @@ function package_ffmpeg {
         branch = $branch
         ffmpegCommit = $ffCommit
         compiler = $clangVer
-        lto = [bool]$script:OPTS.lto
+        lto = $true
         dependencies = $depMap
     }
     $manifestPath = "${outDir}/${buildName}.manifest.json"
