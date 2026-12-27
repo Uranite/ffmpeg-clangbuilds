@@ -38,7 +38,7 @@ See `build/deps.psd1` or a release's `*.manifest.json` for the complete list of 
 ./build/build.ps1 --variant gpl --branch master
 ```
 
-Archives (`.7z` by default, plus `*.manifest.json` and `checksums.sha256`) are written to `artifacts/` inside the repository.
+Archives (`.7z`, plus `*.manifest.json` and `checksums.sha256`) are written to `artifacts/` inside the repository.
 
 ### Common Options
 
