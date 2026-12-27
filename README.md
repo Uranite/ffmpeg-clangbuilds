@@ -16,7 +16,7 @@ Automated builds run daily on GitHub Actions and publish to GitHub Releases.
 | `lgpl-shared` | LGPLv2.1+ / LGPLv3 | Shared FFmpeg DLLs without GPL-only libraries |
 | `nonfree` / `nonfree-shared` | Non-redistributable | Adds `libfdk-aac` (manual build only) |
 
-Daily releases cover `master` (all `gpl` and `lgpl` variants), `release/9.1` (`gpl`, `gpl-shared`), and `release/8.1` (`gpl`). Each release includes `.7z` archives, `checksums.sha256`, and a `*.manifest.json` recording the exact FFmpeg, dependency, and Clang versions used.
+Daily GitHub Releases build FFmpeg `master` only (`gpl`, `gpl-shared`, `lgpl`, and `lgpl-shared`). Each release includes `.7z` archives, `checksums.sha256`, and a `*.manifest.json` recording the exact FFmpeg, dependency, and Clang versions used.
 
 In `*-shared` builds, third-party libraries remain statically linked into the FFmpeg DLLs.
 

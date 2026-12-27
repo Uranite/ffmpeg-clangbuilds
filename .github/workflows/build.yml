@@ -20,7 +20,7 @@ on:
         default: true
         required: false
       variant:
-        description: 'Build only one variant (empty = matrix: gpl, gpl-shared, lgpl, lgpl-shared, gpl-shared for 9.1, etc.)'
+        description: 'Build only one variant (empty = matrix of gpl, gpl-shared, lgpl, lgpl-shared)'
         type: choice
         options:
           - ''
@@ -79,10 +79,7 @@ jobs:
               {"variant":"gpl","branch":"master"},
               {"variant":"gpl-shared","branch":"master"},
               {"variant":"lgpl","branch":"master"},
-              {"variant":"lgpl-shared","branch":"master"},
-              {"variant":"gpl","branch":"release/9.1"},
-              {"variant":"gpl-shared","branch":"release/9.1"},
-              {"variant":"gpl","branch":"release/8.1"}
+              {"variant":"lgpl-shared","branch":"master"}
             ]'
           fi
           echo "matrix=$mat" >> "$GITHUB_OUTPUT"
@@ -151,7 +148,7 @@ jobs:
 
   release:
     name: Publish GitHub release
-    if: ${{ !cancelled() && needs.build.result == 'success' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.release == true || inputs.release == 'true'))) }}
+    if: ${{ !cancelled() && needs.build.result == 'success' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.release == true || inputs.release == 'true') && inputs.branch == 'master')) }}
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -207,11 +204,8 @@ jobs:
         run: |
           set -euo pipefail
           DATE="$(date -u +'%Y-%m-%d %H:%M UTC')"
-          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
-            TAG="${GITHUB_REF#refs/tags/}"
-          elif [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.branch }}" != "master" ]]; then
-            SAFE_B="$(echo "${{ inputs.branch }}" | tr '/' '-')"
-            TAG="manual-${SAFE_B}-$(date -u +'%Y-%m-%d-%H%M')"
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            TAG="autobuild-$(date -u +'%Y-%m-%d-%H%M')-manual"
           else
             TAG="autobuild-$(date -u +'%Y-%m-%d-%H%M')"
           fi
