@@ -98,10 +98,10 @@ jobs:
       - name: Cache downloaded tarballs
         uses: actions/cache@v6
         with:
-          path: cache/dl
-          key: wf-src-${{ matrix.variant }}-${{ matrix.branch }}-v1-${{ hashFiles('build/deps.psd1', 'build/*.ps1') }}
+          path: .build/cache/dl
+          key: fl-src-${{ matrix.variant }}-${{ matrix.branch }}-v1-${{ hashFiles('build/deps.psd1', 'build/*.ps1') }}
           restore-keys: |
-            wf-src-${{ matrix.variant }}-${{ matrix.branch }}-v1-
+            fl-src-${{ matrix.variant }}-${{ matrix.branch }}-v1-
 
       - name: Compute slug
         id: slug
@@ -132,7 +132,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v7
         with:
-          name: wf-artifact-${{ steps.slug.outputs.name }}
+          name: fl-artifact-${{ steps.slug.outputs.name }}
           overwrite: true
           path: |
             .build/artifacts/*.7z
@@ -151,8 +151,8 @@ jobs:
       - name: Download all packages
         uses: actions/download-artifact@v8
         with:
-          pattern: wf-artifact-*
-          path: artifacts
+          pattern: fl-artifact-*
+          path: .build/artifacts
           merge-multiple: true
 
       - name: Generate checksums and release notes
