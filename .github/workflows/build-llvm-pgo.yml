@@ -132,7 +132,7 @@ jobs:
           gh release create "$TAG" \
             --target "$GITHUB_SHA" \
             --title "LLVM ${VER} PGO Toolchain (Windows x64, MSVC CRT)" \
-            --notes "IR profile-guided optimized LLVM ${VER} (\`clang\`, \`clang++\`, \`lld-link\` and LLVM's \`llvm-*\` utilities) compiled natively on Windows against the Microsoft MSVC static CRT (\`/MT\`). Trained on full native project builds (all dependencies plus FFmpeg) and includes compiler-rt libraries so it works with \`build.ps1 --llvm <dir>\`." \
+            --notes "IR profile-guided optimized LLVM ${VER} (\`clang\`, \`clang++\`, \`lld-link\` and LLVM binutils) compiled natively on Windows against the Microsoft MSVC static CRT (\`/MT\`). Trained on full native project builds (all dependencies plus FFmpeg) and includes compiler-rt libraries so it works with \`build.ps1 --llvm <dir>\`." \
             *
 
       - name: Update floating llvm-pgo-latest release
