@@ -1,6 +1,6 @@
 # ffmpeg-llvm
 
-Native Windows x64 builds of FFmpeg compiled with LLVM/Clang against the Microsoft MSVC CRT and Windows SDK, built natively on Windows rather than cross-compiled from Linux.
+Native Windows x64 builds of FFmpeg compiled with Clang against the Microsoft MSVC CRT and Windows SDK, built natively on Windows rather than cross-compiled from Linux.
 
 Binaries link the MSVC C/C++ runtime statically (`/MT`) instead of MinGW's CRT, libstdc++, or winpthreads.
 

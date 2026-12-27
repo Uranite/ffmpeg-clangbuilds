@@ -9,7 +9,7 @@ Native Windows FFmpeg builds have traditionally taken one of two approaches:
 1. **MSVC `cl.exe` via `msbuild`** (FFmpeg's `msvc` toolchain): uses MSVC headers and libraries with `--toolchain=msvc`, which forces `clang-cl`/`cl` flag syntax inside `configure` and breaks many third-party packages that expect `-Wl,`, `-pthread`, or GCC-style flags.
 2. **MinGW cross-builds**: uses MinGW-w64 headers, the MinGW CRT, and `libgcc`/`libstdc++`/`winpthread`, typically built in Linux Docker containers.
 
-This project takes a third path: compiling natively on Windows with LLVM/Clang against the Microsoft MSVC CRT and Windows SDK, with nothing installed system-wide or registered with Windows Installer.
+This project takes a third path: compiling natively on Windows with Clang against the Microsoft MSVC CRT and Windows SDK, with nothing installed system-wide or registered with Windows Installer.
 
 ### 1. Compiler: LLVM from GitHub Releases
 
