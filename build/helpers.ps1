@@ -249,16 +249,16 @@ function patch_apply($dir, $file, [switch]$AllowFail) {
 function cm {
     $common = @(
         '-DCMAKE_BUILD_TYPE=Release',
-        "-DCMAKE_C_COMPILER=${OPT}/llvm/bin/clang.exe",
-        "-DCMAKE_CXX_COMPILER=${OPT}/llvm/bin/clang++.exe",
+        "-DCMAKE_C_COMPILER=$LLVM_DIR/bin/clang.exe",
+        "-DCMAKE_CXX_COMPILER=$LLVM_DIR/bin/clang++.exe",
         '-DCMAKE_C_COMPILER_TARGET=x86_64-pc-windows-msvc',
         '-DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-windows-msvc',
-        "-DCMAKE_AR=${OPT}/llvm/bin/llvm-ar.exe",
-        "-DCMAKE_RANLIB=${OPT}/llvm/bin/llvm-ranlib.exe",
-        "-DCMAKE_LINKER=${OPT}/llvm/bin/lld-link.exe",
-        "-DCMAKE_NM=${OPT}/llvm/bin/llvm-nm.exe",
-        "-DCMAKE_RC_COMPILER=${OPT}/llvm/bin/llvm-rc.exe",
-        "-DCMAKE_MT=${OPT}/llvm/bin/llvm-mt.exe",
+        "-DCMAKE_AR=$LLVM_DIR/bin/llvm-ar.exe",
+        "-DCMAKE_RANLIB=$LLVM_DIR/bin/llvm-ranlib.exe",
+        "-DCMAKE_LINKER=$LLVM_DIR/bin/lld-link.exe",
+        "-DCMAKE_NM=$LLVM_DIR/bin/llvm-nm.exe",
+        "-DCMAKE_RC_COMPILER=$LLVM_DIR/bin/llvm-rc.exe",
+        "-DCMAKE_MT=$LLVM_DIR/bin/llvm-mt.exe",
         "-DPython3_EXECUTABLE=${OPT}/python/python.exe",
         "-DPYTHON_EXECUTABLE=${OPT}/python/python.exe",
         "-DCMAKE_MAKE_PROGRAM=${OPT}/ninja/ninja.exe",
@@ -314,7 +314,7 @@ function ms($src, $bld, [string[]]$opts, [string[]]$extraTargets = @()) {
         '--buildtype', 'release', '--default-library', 'static', '-Db_vscrt=mt',
         '--wrap-mode=nodownload', '--backend=ninja'
     )
-    if (!(Test-Path "${OPT}/tools-bin/windres.exe")) { Copy-Item "${OPT}/llvm/bin/llvm-rc.exe" "${OPT}/tools-bin/windres.exe" -Force }
+    if (!(Test-Path "${OPT}/tools-bin/windres.exe")) { Copy-Item "$LLVM_DIR/bin/llvm-rc.exe" "${OPT}/tools-bin/windres.exe" -Force }
     # frozen meson python ignores PYTHONPATH; point meson at staged python
     $nf = "${ROOT}/.meson-native-${PID}.ini"
     [IO.File]::WriteAllText($nf, "[binaries]`npython = '$($OPT.Replace('\', '/'))/python/python.exe'`n", [Text.UTF8Encoding]::new($false))

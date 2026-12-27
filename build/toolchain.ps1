@@ -153,7 +153,7 @@ function install_deps {
         Remove-Item $f
     }
     foreach ($i in $script:TOOLS.Keys) {
-        if ($i -eq 'zstd') { continue }
+        if ($i -eq 'zstd' -or ($i -eq 'llvm' -and $script:LLVM_DIR -and (Test-Path "$script:LLVM_DIR/bin/clang.exe") -and (Test-Path "$script:LLVM_DIR/bin/llvm-lib.exe"))) { continue }
         stage $i { latest $i } {
             param($d, $ver)
             $url, $null, $re, $null = $script:TOOLS[$i]
@@ -415,7 +415,7 @@ exec llvm-rc "${args[@]}"
     Set-Content -NoNewline "$SHIM/rc" -Value ((Get-Content -Raw "$SHIM/windres")) -Encoding ascii
 
     # clang -lstdc++ emits mingw -z-reserved-lib-stdc++ which lld-link rejects in ffmpeg configure probes
-    $realLlvmPosix = posix_path "${OPT}/llvm/bin"
+    $realLlvmPosix = posix_path "$LLVM_DIR/bin"
     foreach ($drv in 'clang', 'clang++') {
         $drvScript = @"
 #!/bin/sh
@@ -434,7 +434,7 @@ exec "$realLlvmPosix/$drv.exe" "`${out[@]}"
 
     # empty stubs for unconditional -lm/-ldl/-lpthread probes; symbols come from ucrt or win32 shims
     foreach ($f in 'm.lib', 'dl.lib', 'pthread.lib') {
-        if (!(Test-Path "${PREFIX}/lib/$f")) { & "${OPT}/llvm/bin/llvm-lib.exe" "-out:${PREFIX}/lib/$f" '-llvmlibempty' | Out-Null }
+        if (!(Test-Path "${PREFIX}/lib/$f")) { & "$LLVM_DIR/bin/llvm-lib.exe" "-out:${PREFIX}/lib/$f" '-llvmlibempty' | Out-Null }
     }
     foreach ($p in 'libcpmt.lib:cpmt.lib', 'libconcrt.lib:concrt.lib', 'libvcruntime.lib:vcruntime.lib') {
         $s, $d = $p -split ':'
@@ -481,7 +481,7 @@ function setup_env {
     $env:CARGO_HOME = "${OPT}/rust/cargo".Replace('/', '\')
 
     $nativeBins = @(
-        "${SHIM}", "${OPT}/tools-bin", "${OPT}/llvm/bin", "${OPT}/nasm", "${OPT}/cmake/bin", "${OPT}/ninja",
+        "${SHIM}", "${OPT}/tools-bin", "$LLVM_DIR/bin", "${OPT}/nasm", "${OPT}/cmake/bin", "${OPT}/ninja",
         "${OPT}/meson/bin", "${OPT}/pkgconf/bin", "${OPT}/python", "${OPT}/perl/perl/bin", "${OPT}/rust/cargo/bin",
         "${OPT}/cargo-c/bin", "${msvcRoot}/bin/Hostx64/x64",
         $script:GIT_CMD_DIR, "${env:SystemRoot}/System32", "${env:SystemRoot}"
@@ -497,7 +497,7 @@ function setup_env {
     $env:RANLIB = 'llvm-ranlib'
     $env:STRIP = 'llvm-strip'
     $env:LD = 'lld-link'
-    $env:RC = "${OPT}/llvm/bin/llvm-rc.exe"
+    $env:RC = "$LLVM_DIR/bin/llvm-rc.exe"
 
     $base = '-O3 -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS -D_CRT_NONSTDC_NO_WARNINGS -D_CRT_NONSTDC_NO_DEPRECATE -DNDEBUG'
     $env:COMMON_CFLAGS = $base
@@ -527,11 +527,12 @@ function get_msys_env {
     $libPaths = @("-L${prefP}/lib")
     $libPaths += ($script:SDK_LIB_WIN_LIST | ForEach-Object { "-L$(posix_path $_)" })
     $libPaths += "-L$(posix_path $script:MSVC_LIB_WIN)"
+    $llvmP = posix_path $LLVM_DIR
     $lpStr = $libPaths -join ' '
     return @"
-export PATH="/usr/bin:/bin:${shimP}:${optP}/tools-bin:${optP}/llvm/bin:${optP}/nasm:${optP}/cmake/bin:${optP}/ninja:${optP}/meson/bin:${optP}/pkgconf/bin:${optP}/python:${optP}/perl/perl/bin:${optP}/rust/cargo/bin:${optP}/cargo-c/bin:${gitP}:/c/Windows/System32"
+export PATH="/usr/bin:/bin:${shimP}:${optP}/tools-bin:${llvmP}/bin:${optP}/nasm:${optP}/cmake/bin:${optP}/ninja:${optP}/meson/bin:${optP}/pkgconf/bin:${optP}/python:${optP}/perl/perl/bin:${optP}/rust/cargo/bin:${optP}/cargo-c/bin:${gitP}:/c/Windows/System32"
 export CC=clang CXX=clang++ CPP='clang -E' CXXCPP='clang++ -E'
-export AR=ar RANLIB=ranlib NM=nm STRIP=strip LD=ld OBJDUMP=objdump OBJCOPY=objcopy STRINGS=strings DLLTOOL=dlltool WINDRES='${OPT}/llvm/bin/llvm-rc.exe' RC='${OPT}/llvm/bin/llvm-rc.exe'
+export AR=ar RANLIB=ranlib NM=nm STRIP=strip LD=ld OBJDUMP=objdump OBJCOPY=objcopy STRINGS=strings DLLTOOL=dlltool WINDRES='$LLVM_DIR/bin/llvm-rc.exe' RC='$LLVM_DIR/bin/llvm-rc.exe'
 export CFLAGS='$cflags' CXXFLAGS='$cxxflags'
 export CPPFLAGS='-I${prefP}/include'
 export LDFLAGS='$lpStr -fuse-ld=lld -fms-runtime-lib=static'

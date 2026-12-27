@@ -11,7 +11,7 @@ function build_vulkan {
     $probeC = "${dir}/vk_probe.c"
     [IO.File]::WriteAllText($probeC, "#define VK_USE_PLATFORM_WIN32_KHR`n#include <vulkan/vulkan.h>`n", [Text.UTF8Encoding]::new($false))
     $env:INCLUDE = (@("${PREFIX}/include") + ($env:INCLUDE -split ';' | Where-Object { $_ })) -join ';'
-    $pre = (& "${OPT}/llvm/bin/clang.exe" -E -P -fms-runtime-lib=static $probeC 2>&1 | Out-String)
+    $pre = (& "$LLVM_DIR/bin/clang.exe" -E -P -fms-runtime-lib=static $probeC 2>&1 | Out-String)
     if ($LASTEXITCODE) { die "vulkan header preprocess failed: $pre" }
     $protos = [regex]::Matches($pre, '(?m)^\s*([\w]+)\s+__stdcall\s+(vk\w+)\s*\(([^;]*?)\)\s*;')
     $cmds = @(); $seen = @{}
@@ -72,9 +72,9 @@ static int fl_vk_ready(void) {
     $cFile = "${dir}/vk_shim.c"
     [IO.File]::WriteAllText($cFile, $sb.ToString(), [Text.UTF8Encoding]::new($false))
 
-    & "${OPT}/llvm/bin/clang.exe" -O2 -fms-runtime-lib=static -I"${PREFIX}/include" -c $cFile -o "${dir}/vk_shim.obj"
+    & "$LLVM_DIR/bin/clang.exe" -O2 -fms-runtime-lib=static -I"${PREFIX}/include" -c $cFile -o "${dir}/vk_shim.obj"
     if ($LASTEXITCODE) { die 'vulkan shim compile failed' }
-    & "${OPT}/llvm/bin/llvm-lib.exe" "/out:${PREFIX}/lib/vulkan.lib" "${dir}/vk_shim.obj"
+    & "$LLVM_DIR/bin/llvm-lib.exe" "/out:${PREFIX}/lib/vulkan.lib" "${dir}/vk_shim.obj"
     if ($LASTEXITCODE) { die 'vulkan shim llvm-lib failed' }
     Copy-Item "${PREFIX}/lib/vulkan.lib" "${PREFIX}/lib/vulkan-1.lib" -Force
     Write-Pc 'vulkan' 'Vulkan loader (runtime-loaded shim)' '1.4.368' '-L${libdir} -lvulkan' '-I${includedir}'

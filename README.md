@@ -65,6 +65,17 @@ pwsh -File build\build.ps1 --only zlib,dav1d,opus,svtav1 --deps-only
 
 The build uses LLVM's `clang`, `lld-link`, and binutils with a minimal isolated POSIX shell environment strictly for running `configure` scripts. Nothing is installed system-wide. For details on toolchain staging, MSVC/UCRT linking, and verification checks, see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
+## Building LLVM with PGO
+
+`.github/workflows/build-llvm-pgo.yml` builds a PGO-optimized LLVM release (`clang`, `clang++`, `lld-link`, and binutils) with IR profile-guided optimization against the MSVC static CRT (`/MT`).
+
+It runs a 3-stage native build via `build/build-llvm-pgo.ps1` (using the same staged LLVM stage-0 compiler, MSVC CRT, and Windows SDK packages as the main builds):
+1. Builds a release `clang` + `lld` from LLVM source.
+2. Builds an instrumented (`-fprofile-generate`) `clang` with stage 1, then compiles real LLVM C++ workloads (Sema, CodeGen, optimizer passes, and the X86 backend) with that instrumented compiler to collect `.profraw` profiles and merges them with `llvm-profdata`.
+3. Rebuilds LLVM with `LLVM_PROFDATA_FILE` pointing to that merged profile and packages the result as `.7z` and `.zip`.
+
+It runs weekly on schedule (or manually via **Build PGO LLVM Toolchain**) and publishes releases tagged `llvm-pgo-<version>` and `llvm-pgo-latest`. To build FFmpeg with a PGO compiler produced by this workflow, extract its archive and pass `--llvm <extracted-folder>` to `build.ps1`.
+
 ## Acknowledgments
 
 - [`xav`](https://github.com/emrakyz/xav), a great source of inspiration for the native Windows PowerShell build script architecture.

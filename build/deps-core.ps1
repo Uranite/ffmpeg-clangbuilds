@@ -309,7 +309,7 @@ int fl_aribb24_asprintf(char **out, const char *fmt, ...) {
     return n;
 }
 '@ | Set-Content "${cmp}/fl-posix.c" -Encoding ascii
-    & "${OPT}/llvm/bin/clang.exe" -O2 -fms-runtime-lib=static -c "${cmp}/fl-posix.c" -o "${cmp}/fl-posix.obj"
+    & "$LLVM_DIR/bin/clang.exe" -O2 -fms-runtime-lib=static -c "${cmp}/fl-posix.c" -o "${cmp}/fl-posix.obj"
     if ($LASTEXITCODE) { die 'aribb24 compat compile failed' }
     $oldCf = $env:CFLAGS
     $env:CFLAGS = "$oldCf -Dclose=_close -Dasprintf=fl_aribb24_asprintf -include ${cmp}/fl-posix.h"
@@ -317,7 +317,7 @@ int fl_aribb24_asprintf(char **out, const char *fmt, ...) {
         at $s 'build-fl' @("--prefix=${PREFIX}", '--disable-dependency-tracking', '--disable-shared', '--enable-static') -Autoreconf
     } finally { $env:CFLAGS = $oldCf }
     Copy-LibAlias @('aribb24', 'libaribb24') 'aribb24.lib'
-    & "${OPT}/llvm/bin/llvm-lib.exe" "${PREFIX}/lib/aribb24.lib" "${cmp}/fl-posix.obj" "/out:${PREFIX}/lib/aribb24_merged.lib"
+    & "$LLVM_DIR/bin/llvm-lib.exe" "${PREFIX}/lib/aribb24.lib" "${cmp}/fl-posix.obj" "/out:${PREFIX}/lib/aribb24_merged.lib"
     if ($LASTEXITCODE) { die 'aribb24 lib merge failed' }
     Move-Item "${PREFIX}/lib/aribb24_merged.lib" "${PREFIX}/lib/aribb24.lib" -Force
     Write-Pc 'aribb24' 'ARIB STD-B24 caption decoding library' '1.0.4' '-L${libdir} -laribb24 -lpng_static -lz' '-I${includedir}'
@@ -449,9 +449,9 @@ static inline int gettimeofday(struct timeval *tv, void *tz) {
 #include <fl_pre.h>
 '@ | Set-Content "${sh}/sys/types.h" -Encoding ascii
 
-    & "${OPT}/llvm/bin/clang.exe" -O2 -fms-runtime-lib=static -I"$sh" -c "${sh}/once.c" -o "${sh}/once.obj"
+    & "$LLVM_DIR/bin/clang.exe" -O2 -fms-runtime-lib=static -I"$sh" -c "${sh}/once.c" -o "${sh}/once.obj"
     if ($LASTEXITCODE) { die 'zvbi pthread_once shim compile failed' }
-    & "${OPT}/llvm/bin/llvm-lib.exe" "/out:${sh}/fl_zvbi_once.lib" "${sh}/once.obj"
+    & "$LLVM_DIR/bin/llvm-lib.exe" "/out:${sh}/fl_zvbi_once.lib" "${sh}/once.obj"
     if ($LASTEXITCODE) { die 'zvbi pthread_once shim lib failed' }
 
     $shP = posix_path $sh
@@ -469,7 +469,7 @@ static inline int gettimeofday(struct timeval *tv, void *tz) {
     $merge = @("${PREFIX}/lib/zvbi.lib", "${sh}/fl_zvbi_once.lib")
     $inZip = Get-ChildItem "${PREFIX}/lib" -Filter '*zvbiinline*.lib' -File -ErrorAction Ignore | Select-Object -First 1
     if ($inZip) { $merge += $inZip.FullName }
-    & "${OPT}/llvm/bin/llvm-lib.exe" $merge "/out:${PREFIX}/lib/zvbi.merged.lib"
+    & "$LLVM_DIR/bin/llvm-lib.exe" $merge "/out:${PREFIX}/lib/zvbi.merged.lib"
     if ($LASTEXITCODE) { die 'merging zvbi libs failed' }
     Move-Item -Force "${PREFIX}/lib/zvbi.merged.lib" "${PREFIX}/lib/zvbi.lib"
     if ($inZip) { Remove-Item -Force $inZip.FullName -ErrorAction Ignore }

@@ -61,9 +61,9 @@ int fl_pthread_create(pthread_t *t, const void *attr, void *(*start)(void *), vo
 }
 int fl_pthread_detach(pthread_t t) { return CloseHandle(t) ? 0 : 1; }
 '@ | Set-Content "${shDir}/shim.c" -Encoding ascii
-    & "${OPT}/llvm/bin/clang.exe" -O2 -fms-runtime-lib=static -I"$shDir" -c "${shDir}/shim.c" -o "${shDir}/shim.obj"
+    & "$LLVM_DIR/bin/clang.exe" -O2 -fms-runtime-lib=static -I"$shDir" -c "${shDir}/shim.c" -o "${shDir}/shim.obj"
     if ($LASTEXITCODE) { die 'vmaf win32 pthread shim compile failed' }
-    & "${OPT}/llvm/bin/llvm-lib.exe" "/out:${shDir}/shim.lib" "${shDir}/shim.obj"
+    & "$LLVM_DIR/bin/llvm-lib.exe" "/out:${shDir}/shim.lib" "${shDir}/shim.obj"
     if ($LASTEXITCODE) { die 'vmaf win32 pthread shim lib failed' }
     # msvc stl needs c++14+; m_pi needs _use_math_defines
     Get-ChildItem "${s}/libvmaf" -Recurse -Filter 'meson.build' | ForEach-Object {
@@ -73,7 +73,7 @@ int fl_pthread_detach(pthread_t t) { return CloseHandle(t) ? 0 : 1; }
     ms "${s}/libvmaf" "${s}/build-fl" @('-Dbuilt_in_models=true', '-Denable_tests=false', '-Denable_docs=false', '-Denable_float=true', '-Denable_avx512=true', '-Denable_asm=true', '-Dcpp_std=c++17', "-Dc_args=${env:COMMON_CFLAGS} -D_USE_MATH_DEFINES -I${shDir}", "-Dcpp_args=${env:COMMON_CFLAGS} -D_USE_MATH_DEFINES -Wno-c++14-extensions -I${shDir}")
     $vmafLib = Get-ChildItem "${PREFIX}/lib" -File -ErrorAction Ignore | Where-Object { $_.Name -in 'vmaf.lib', 'libvmaf.a', 'libvmaf.lib' } | Select-Object -First 1
     if (!$vmafLib) { throw 'vmaf static library not installed' }
-    & "${OPT}/llvm/bin/llvm-lib.exe" $vmafLib.FullName "${shDir}/shim.lib" "/out:${PREFIX}/lib/vmaf.lib"
+    & "$LLVM_DIR/bin/llvm-lib.exe" $vmafLib.FullName "${shDir}/shim.lib" "/out:${PREFIX}/lib/vmaf.lib"
     if ($LASTEXITCODE) { die 'merging vmaf shim lib failed' }
     Remove-Item "${PREFIX}/lib/libvmaf.a" -Force -ErrorAction Ignore
     Write-Pc 'libvmaf' 'VMAF quality metric' '3.0.0' '-L${libdir} -lvmaf -lcpmt -lconcrt' '-I${includedir}/libvmaf'
@@ -155,7 +155,7 @@ function build_lcevcdec {
     cm_fresh $s "${s}/build-fl" @('-DVN_SDK_EXECUTABLES=OFF', '-DVN_SDK_SAMPLE_SOURCE=OFF', '-DVN_SDK_TRACING=OFF', '-DVN_SDK_METRICS=OFF', '-DVN_SDK_SYSTEM_INSTALL=ON', '-DVN_SDK_PIPELINE_LEGACY=OFF', '-DVN_SDK_PIPELINE_VULKAN=OFF', "-DCMAKE_C_FLAGS=$cfLce", "-DCMAKE_CXX_FLAGS=$cfLce -std=c++17")
     Remove-Item -Recurse -Force -ErrorAction Ignore "${PREFIX}/share"
     Get-ChildItem "${PREFIX}/lib" -Filter 'liblcevc*.a' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction Ignore
-    $bt = Get-ChildItem "${OPT}/llvm/lib/clang" -Recurse -Filter 'clang_rt.builtins-x86_64.lib' -ErrorAction SilentlyContinue | Select-Object -First 1
+    $bt = Get-ChildItem "$LLVM_DIR/lib/clang" -Recurse -Filter 'clang_rt.builtins-x86_64.lib' -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($bt) { Copy-Item $bt.FullName "${PREFIX}/lib/clang_rt.builtins-x86_64.lib" -Force }
     Sync-LibNames
     Get-ChildItem "${PREFIX}/include/LCEVC" -Recurse -Filter '*.h' -ErrorAction SilentlyContinue | ForEach-Object {
@@ -192,7 +192,7 @@ function build_x265 {
         $p = $_.Replace('\', '/')
         Get-ChildItem $p -Recurse -File -ErrorAction Ignore | Where-Object { $_.Extension -in '.lib', '.a' -and $_.Name -match 'x265' } | Sort-Object Length -Descending | Select-Object -First 1 -ExpandProperty FullName
     }
-    $ar = "${OPT}/llvm/bin/llvm-lib.exe".Replace('/', '\')
+    $ar = "$LLVM_DIR/bin/llvm-lib.exe".Replace('/', '\')
     & $ar "-out:${PREFIX}/lib/x265.lib" @libs
     if ($LASTEXITCODE) { die 'llvm-lib failed merging x265 bitdepths' }
     Copy-Item "${s}/source/x265.h" "${PREFIX}/include/x265.h" -Force

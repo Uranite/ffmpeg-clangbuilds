@@ -1,0 +1,105 @@
+name: Build PGO LLVM Toolchain
+
+on:
+  schedule:
+    # Weekly on Sunday 02:17 UTC to keep up with latest LLVM point releases
+    - cron: '17 2 * * 0'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'LLVM version to build (e.g. 23.1.8). Leave empty for latest LLVM release.'
+        type: string
+        default: ''
+      release:
+        description: 'Publish compiled PGO LLVM toolchain to GitHub Releases'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-llvm-pgo-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  build-llvm:
+    name: Build LLVM with IR PGO (MSVC CRT)
+    runs-on: windows-latest
+    timeout-minutes: 350
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Enable long paths and sparse Windows git config
+        shell: pwsh
+        run: |
+          git config --global core.longpaths true
+          Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1 -ErrorAction SilentlyContinue
+          $env:PATH = "$env:SystemRoot\System32;$env:PATH" | Out-Null
+
+      - name: Free disk space on runner
+        shell: pwsh
+        run: |
+          # A 3-stage LLVM build needs ~35 GB; clear preinstalled tool caches we never use
+          foreach ($d in @('C:\Android', 'C:\Program Files\Android', 'C:\Program Files\dotnet\sdk', 'C:\Program Files (x86)\dotnet')) {
+            if (Test-Path $d) {
+              Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $d
+            }
+          }
+          Get-PSDrive -Name C, D | Select-Object Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB, 1)}} | Format-Table
+
+      - name: Run 3-stage LLVM PGO build
+        shell: pwsh
+        run: |
+          $argsList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', './build/build-llvm-pgo.ps1', '-Jobs', '4', '-Targets', 'Native')
+          if ('${{ inputs.version }}') { $argsList += @('-Version', '${{ inputs.version }}') }
+          & pwsh @argsList
+
+      - name: Upload PGO LLVM archives
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: llvm-pgo-win64
+          overwrite: true
+          path: |
+            artifacts/llvm-pgo-*.7z
+            artifacts/llvm-pgo-*.zip
+            artifacts/llvm-pgo-checksums.sha256
+            artifacts/llvm-pgo-*.manifest.json
+          compression-level: 0
+
+      - name: Publish LLVM PGO release
+        if: ${{ success() && (github.event_name == 'workflow_dispatch' && (inputs.release == true || inputs.release == 'true')) || github.event_name == 'schedule' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p rel && cd rel
+          cp ../artifacts/llvm-pgo-* .
+          VER="$(jq -r '.llvmVersion' pgo-manifest.json)"
+          TAG="llvm-pgo-${VER}"
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" \
+            --target "$GITHUB_SHA" \
+            --title "LLVM ${VER} PGO Toolchain (Windows x64, MSVC CRT)" \
+            --notes "IR profile-guided optimized LLVM ${VER} (\`clang\`, \`clang++\`, \`lld-link\` and LLVM binutils) compiled natively on Windows against the Microsoft MSVC static CRT (\`/MT\`). Includes compiler-rt builtins/profile libraries so it is drop-in compatible with \`build.ps1 --llvm <dir>\`." \
+            *
+
+      - name: Update floating llvm-pgo-latest release
+        if: ${{ success() && github.event_name != 'pull_request' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p rel-latest && cd rel-latest
+          cp ../artifacts/llvm-pgo-* .
+          VER="$(jq -r '.llvmVersion' $(ls llvm-pgo-*.manifest.json | head -1))"
+          gh release delete llvm-pgo-latest --yes --cleanup-tag 2>/dev/null || true
+          gh release create llvm-pgo-latest \
+            --target "$GITHUB_SHA" \
+            --title "Latest PGO LLVM Toolchain (Windows x64, MSVC CRT)" \
+            --notes "Latest build of our PGO-optimized LLVM toolchain. Pass the extracted folder to \`build.ps1 --llvm <dir>\`." \
+            *.7z *.zip llvm-pgo-checksums.sha256 $(ls llvm-pgo-*.manifest.json | head -1)

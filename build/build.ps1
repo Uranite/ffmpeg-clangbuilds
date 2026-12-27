@@ -93,6 +93,8 @@ function opts {
         sysMsvc   = $false
         keepGoing = $false
         pkgFormat = '7z'
+        llvm      = ''
+        toolchainOnly = $false
     }
     if ($script:JobSpec) {
         foreach ($k in @($o.Keys)) {
@@ -107,7 +109,7 @@ function opts {
         if ($job -and $i -lt 2) { continue }
         if (!$a.StartsWith('-')) { throw "unexpected argument: $a" }
         $name, $val = $a.TrimStart('-') -split '=', 2
-        if ($name -in 'update', 'clean', 'lto', 'deps-only', 'ffmpeg-only', 'sys-msvc', 'keep-going') {
+        if ($name -in 'update', 'clean', 'lto', 'deps-only', 'ffmpeg-only', 'sys-msvc', 'keep-going', 'toolchain-only') {
             switch ($name) {
                 'update' { $script:UPDATE = $true }
                 'clean' { $o.clean = $true }
@@ -116,11 +118,12 @@ function opts {
                 'ffmpeg-only' { $o.ffmpegOnly = $true }
                 'sys-msvc' { $o.sysMsvc = $true }
                 'keep-going' { $o.keepGoing = $true }
+                'toolchain-only' { $o.toolchainOnly = $true }
             }
             continue
         }
         if ($null -eq $val -or $val -eq '') {
-            if ($i + 1 -lt $ARGV.Count -and $name -in 'jobs', 'inner', 'variant', 'branch', 'repo', 'root', 'only', 'skip', 'enable', 'disable', 'task', 'pkg-format') {
+            if ($i + 1 -lt $ARGV.Count -and $name -in 'jobs', 'inner', 'variant', 'branch', 'repo', 'root', 'only', 'skip', 'enable', 'disable', 'task', 'pkg-format', 'llvm') {
                 $val = [string]$ARGV[++$i]
                 if ($name -in 'only', 'skip', 'enable', 'disable') {
                     while ($i + 1 -lt $ARGV.Count -and !([string]$ARGV[$i + 1]).StartsWith('-')) {
@@ -144,6 +147,7 @@ function opts {
             'jobs' { 'jobs' }
             'inner' { 'inner' }
             'pkg-format' { 'pkgFormat' }
+            'llvm' { 'llvm' }
             default { throw "unknown option: --$name" }
         }
         if ($val -ne '' -or $name -in 'only', 'skip', 'task') { $o[$key] = $val }
@@ -157,6 +161,8 @@ $script:OPTS = opts
 $script:UPDATE = [bool]$script:UPDATE
 $ROOT = $script:OPTS.root
 $OPT = "${ROOT}/opt"
+$script:LLVM_DIR = if ($script:OPTS.llvm) { $script:OPTS.llvm.Replace('\', '/').TrimEnd('/') } else { "${OPT}/llvm" }
+$LLVM_DIR = $script:LLVM_DIR
 $MSYS = "${ROOT}/msys"
 $SHIM = "${ROOT}/shim"
 $SRC = "${ROOT}/src"
@@ -429,7 +435,7 @@ make install
 
     $peFiles = @("${STAGE}/bin/ffmpeg.exe") + @(Get-ChildItem "${STAGE}/bin/*.dll" -File -ErrorAction Ignore | ForEach-Object { $_.FullName })
     $imports = @($peFiles | ForEach-Object {
-        & "${OPT}/llvm/bin/llvm-readobj.exe" --coff-imports $_ | Select-String 'Name:' | ForEach-Object { ($_ -split 'Name:')[1].Trim() }
+        & "$LLVM_DIR/bin/llvm-readobj.exe" --coff-imports $_ | Select-String 'Name:' | ForEach-Object { ($_ -split 'Name:')[1].Trim() }
     } | Sort-Object -Unique)
     $badDlls = $imports | Where-Object { $_ -match 'libgcc|libstdc\+\+|libwinpthread|msys-2\.0|cygwin1|vcruntime140|msvcp140' }
     if ($badDlls) { throw "non-native dependency DLLs found in build output: $($badDlls -join ', ')" }
@@ -548,7 +554,7 @@ function package_ffmpeg {
         if (is_task_done $t) { $depMap[$t] = get_pin_rev $t }
     }
     $ffCommit = (git -C $ffDir rev-parse HEAD).Trim()
-    $clangVer = (& "${OPT}/llvm/bin/clang.exe" --version | Select-Object -First 1)
+    $clangVer = (& "$LLVM_DIR/bin/clang.exe" --version | Select-Object -First 1)
     $manifest = [ordered]@{
         name = $buildName
         dateUtc = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
@@ -577,6 +583,16 @@ function package_ffmpeg {
 }
 
 function main {
+    if ($script:OPTS.toolchainOnly) {
+        get_git_usr | Out-Null
+        install_deps
+        setup_env
+        setup_msys
+        setup_env
+        $script:OPTS.only = 'zlib,zstd'
+        run_deps_phase
+        return
+    }
     if ($script:OPTS.ffmpegOnly) {
         get_git_usr | Out-Null
         setup_env
@@ -607,7 +623,6 @@ function main {
         package_ffmpeg
     }
 }
-
 if ($job) {
     run_child_job
     exit

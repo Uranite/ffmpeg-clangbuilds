@@ -1,5 +1,6 @@
 /artifacts/
 /pkgroot/
+/llvm-pgo-work/
 /opt/
 /msys/
 /shim/
