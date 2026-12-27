@@ -170,7 +170,7 @@ Before packaging, builds run two checks:
 
 | Trigger | Matrix |
 |---|---|
-| Push / Pull request | `gpl` (`master`) |
+| Pull request | `gpl` (`master`) |
 | Schedule (weekly on Sundays at 04:37 UTC) | `gpl` on FFmpeg `master` |
 | Manual (`workflow_dispatch`) | Any variant (`gpl`, `gpl-shared`, `lgpl`, `lgpl-shared`, `nonfree`, `nonfree-shared`), branch/tag (`master`, `release/9.1`, `n9.1`, etc.), with a `release` toggle (default on, publishes only when `branch` is `master` to `autobuild-...-manual` and never touches floating `latest`), plus `enable`/`disable` library lists |
 

@@ -1,14 +1,12 @@
 name: Build FFmpeg (Windows)
 
 on:
-  push:
+  pull_request:
     branches: [master, main]
     paths-ignore:
       - '**.md'
       - 'docs/**'
       - 'LICENSE'
-  pull_request:
-    branches: [master, main]
   schedule:
     # Weekly full build on Sundays at 04:37 UTC. SVT-AV1-Tritium updates trigger extra builds via update-svt-av1-tritium.yml.
     - cron: '37 4 * * 0'
