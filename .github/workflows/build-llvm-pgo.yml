@@ -148,5 +148,5 @@ jobs:
           gh release create llvm-pgo-latest \
             --target "$GITHUB_SHA" \
             --title "Latest PGO LLVM Toolchain (Windows x64, MSVC CRT)" \
-            --notes "Latest auto-checked PGO LLVM toolchain (rebuilt when a new latest LLVM release or a dependency change is detected). Pass the extracted folder to \`build.ps1 --llvm <dir>\`." \
+            --notes "Latest auto-checked PGO LLVM toolchain (rebuilt when a new LLVM release is detected). Pass the extracted folder to \`build.ps1 --llvm <dir>\`." \
             *
