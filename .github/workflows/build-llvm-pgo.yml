@@ -41,8 +41,8 @@ jobs:
           FORCE: ${{ inputs.force }}
         run: |
           set -euo pipefail
-          # Resolve the latest non-prerelease LLVM tag (handles point releases even if GitHub "latest" lags)
-          TAG="$(gh api 'repos/llvm/llvm-project/releases?per_page=30' --jq '[.[] | select(.draft == false and .prerelease == false and (.tag_name | startswith("llvmorg-")))] | .[0].tag_name')"
+          # Resolve the latest LLVM tag (including pre-releases; handles point releases even if GitHub "latest" lags)
+          TAG="$(gh api 'repos/llvm/llvm-project/releases?per_page=30' --jq '[.[] | select(.draft == false and (.tag_name | startswith("llvmorg-")))] | .[0].tag_name')"
           VER="${TAG#llvmorg-}"
 
           echo "Latest LLVM release: $VER"
