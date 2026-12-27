@@ -32,7 +32,7 @@ See `build/deps.psd1` or a release's `*.manifest.json` for the complete list of 
 
 ## Building Locally
 
-**Requirements:** PowerShell 7.4+ and Git for Windows. Visual Studio does not need to be installed—the build script fetches official LLVM releases alongside MSVC and Windows SDK packages into an isolated workspace inside the repository folder (all build and staging directories are gitignored). Nothing is installed system-wide.
+**Requirements:** PowerShell 7.4+ and Git for Windows. Visual Studio does not need to be installed: the build script fetches official LLVM releases alongside MSVC and Windows SDK packages into an isolated workspace inside the repository folder (all build and staging directories are gitignored). Nothing is installed system-wide.
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File build\build.ps1 --variant gpl --branch master
@@ -55,7 +55,7 @@ Archives (`.7z` by default, plus `*.manifest.json` and `checksums.sha256`) are w
 | `--clean` | Remove previous build state and staged outputs before starting |
 | `--pkg-format 7z\|zip` | Archive format in `artifacts/` (default: `7z`) |
 
-Example—build a small subset of dependencies into `prefix/` inside the repository:
+Example: build a small subset of dependencies into `prefix/` inside the repository:
 
 ```powershell
 pwsh -File build\build.ps1 --only zlib,dav1d,opus,svtav1 --deps-only
@@ -64,6 +64,10 @@ pwsh -File build\build.ps1 --only zlib,dav1d,opus,svtav1 --deps-only
 ## Architecture
 
 The build uses LLVM's `clang`, `lld-link`, and binutils with a minimal isolated POSIX shell environment strictly for running `configure` scripts. Nothing is installed system-wide. For details on toolchain staging, MSVC/UCRT linking, and verification checks, see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+## Acknowledgments
+
+- [`xav`](https://github.com/emrakyz/xav), a great source of inspiration for the native Windows PowerShell build script architecture.
 
 ## License
 

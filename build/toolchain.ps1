@@ -9,7 +9,7 @@ $script:TOOLS = [ordered]@{
     python       = 'https://www.python.org/ftp/python/{0}/python-{0}-embed-amd64.zip', '', '(.+)', '3.13.5'
     rustup       = 'https://static.rust-lang.org/rustup/archive/{0}/x86_64-pc-windows-msvc/rustup-init.exe', ''
 }
-$script:LLVM_EXES = -split 'clang clang++ clang-cl lld-link llvm-ar llvm-lib llvm-nm llvm-ranlib llvm-strip llvm-rc llvm-mt llvm-profdata llvm-strings llvm-objcopy llvm-objdump llvm-dlltool llvm-readobj llvm-link opt'
+$script:LLVM_EXES = -split 'clang clang++ lld-link llvm-ar llvm-lib llvm-nm llvm-ranlib llvm-strip llvm-rc llvm-mt llvm-profdata llvm-strings llvm-objcopy llvm-objdump llvm-dlltool llvm-readobj llvm-link opt'
 $script:MSYS_PKGS = @(
     'make-4.4.1-3-x86_64.pkg.tar.zst',
     'm4-1.4.21-1-x86_64.pkg.tar.zst',

@@ -12,10 +12,5 @@
 /tmp/
 /smoke/
 /plugins/
-/work/
-*.part
-*.7z
+/msys.part/
 .meson-native-*.ini
-meson-native.ini
-Thumbs.db
-.DS_Store

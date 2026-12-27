@@ -78,7 +78,7 @@
     opencl        = @{ Headers = 'https://github.com/KhronosGroup/OpenCL-Headers/archive/82f60316cc142e7b21dc1d8983b26de18858fbd9.tar.gz'; Loader = 'https://github.com/KhronosGroup/OpenCL-ICD-Loader/archive/d0be526adb156de7f701024acc811182c984d4c5.tar.gz' }
 
     'vulkan-headers' = @{ Repo = 'https://github.com/KhronosGroup/Vulkan-Headers.git'; Commit = 'v1.4.368' }
-    vulkan        = @{ Repo = 'https://github.com/BtbN/Vulkan-Shim-Loader.git'; Commit = '65b3936528cd92eb4ea3de485d03f858a3850484' }
+    vulkan        = @{ Url = 'https://github.com/KhronosGroup/Vulkan-Headers/raw/v1.4.368/include/vulkan/vulkan_core.h' }
     'spirv-headers'= @{ Repo = 'https://github.com/KhronosGroup/SPIRV-Headers.git'; Commit = '5c6004e758e0c80185ef2cee93ae5c10fa342a5b' }
     'spirv-cross' = @{ Repo = 'https://github.com/KhronosGroup/SPIRV-Cross.git'; Commit = '57e4efcc84112abcd426dc5ec248b5339bee04f2' }
     shaderc       = @{ Repo = 'https://github.com/google/shaderc.git'; Commit = '05814952134d09f8b54ae925afe578fc341cf6c1' }

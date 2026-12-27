@@ -4,13 +4,81 @@ function build_vulkan-headers {
 }
 
 function build_vulkan {
-    enter_src 'vulkan'; $s = $script:SRC_DIR
-    $vkH = "${s}/Vulkan-Headers"
-    if (!(Test-Path "${vkH}/CMakeLists.txt")) { ensure_git_tree $vkH 'https://github.com/KhronosGroup/Vulkan-Headers.git' 'v1.4.368' @{} }
-    cm_fresh $s "${s}/build-wf" @('-DVULKAN_SHIM_IMPERSONATE=ON', '-DVULKAN_HEADERS_ENABLE_MODULE=OFF', '-DVULKAN_HEADERS_ENABLE_TESTS=OFF')
-    Copy-LibAlias @('vulkan-1', 'vulkan-shim', 'libvulkan-1') 'vulkan.lib'
-    Copy-LibAlias @('vulkan-1', 'vulkan-shim') 'vulkan-1.lib'
-    Write-Pc 'vulkan' 'Vulkan header-only interface with static shim loader' '1.4.368' '-L${libdir} -lvulkan' '-I${includedir}'
+    # generate a vulkan loader shim exporting vk* symbols that resolves vulkan-1.dll at runtime via InitOnceExecuteOnce
+    # no import library dependency on vulkan-1.dll is embedded, so executables run on systems without Vulkan drivers
+    $dir = "${SRC}/vulkan-shim-gen"
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    $probeC = "${dir}/vk_probe.c"
+    [IO.File]::WriteAllText($probeC, "#define VK_USE_PLATFORM_WIN32_KHR`n#include <vulkan/vulkan.h>`n", [Text.UTF8Encoding]::new($false))
+    $env:INCLUDE = (@("${PREFIX}/include") + ($env:INCLUDE -split ';' | Where-Object { $_ })) -join ';'
+    $pre = (& "${OPT}/llvm/bin/clang.exe" -E -P -fms-runtime-lib=static $probeC 2>&1 | Out-String)
+    if ($LASTEXITCODE) { die "vulkan header preprocess failed: $pre" }
+    $protos = [regex]::Matches($pre, '(?m)^\s*([\w]+)\s+__stdcall\s+(vk\w+)\s*\(([^;]*?)\)\s*;')
+    $cmds = @(); $seen = @{}
+    foreach ($m in $protos) {
+        $n = $m.Groups[2].Value
+        if ($seen.ContainsKey($n)) { continue }
+        if (!$pre.Contains("PFN_${n})")) { continue }
+        $seen[$n] = $true
+        $rawParams = ($m.Groups[3].Value -replace '\s+', ' ').Trim()
+        $params = @(if ($rawParams -and $rawParams -ne 'void') { $rawParams -split ',' | ForEach-Object Trim })
+        $args = @($params | ForEach-Object { ($_ -replace '\[.*$', '') -replace '.*[\s\*]', '' })
+        $decl = if ($params.Count) { $params -join ', ' } else { 'void' }
+        $cmds += ,@($n, $m.Groups[1].Value, $decl, ($args -join ', '))
+    }
+    $sb = [Text.StringBuilder]::new()
+    [void]$sb.AppendLine('#define VK_USE_PLATFORM_WIN32_KHR')
+    [void]$sb.AppendLine('#include <vulkan/vulkan.h>')
+    [void]$sb.AppendLine('#include <windows.h>')
+    foreach ($c in $cmds) { [void]$sb.AppendLine("static PFN_$($c[0]) ptr_$($c[0]) = NULL;") }
+    [void]$sb.AppendLine(@'
+static HMODULE wf_vk_module = NULL;
+static INIT_ONCE wf_vk_once = INIT_ONCE_STATIC_INIT;
+static BOOL CALLBACK wf_vk_load_once(PINIT_ONCE once, PVOID param, PVOID *context) {
+    (void)once; (void)param; (void)context;
+    wf_vk_module = LoadLibraryExA("vulkan-1.dll", NULL, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+    if (!wf_vk_module) return FALSE;
+'@)
+    foreach ($c in $cmds) {
+        $n = $c[0]
+        [void]$sb.AppendLine("    ptr_${n} = (PFN_${n})GetProcAddress(wf_vk_module, `"${n}`");")
+    }
+    [void]$sb.AppendLine(@'
+    return TRUE;
+}
+static int wf_vk_ready(void) {
+    if (!wf_vk_module) InitOnceExecuteOnce(&wf_vk_once, wf_vk_load_once, NULL, NULL);
+    return wf_vk_module != NULL;
+}
+'@)
+    foreach ($c in $cmds) {
+        $n, $ret = $c[0], $c[1]
+        $decl = if ($c[2]) { $c[2] } else { 'void' }
+        [void]$sb.AppendLine("VKAPI_ATTR ${ret} VKAPI_CALL ${n}(${decl}) {")
+        [void]$sb.AppendLine("    if (wf_vk_ready() && ptr_${n}) {")
+        if ($ret -eq 'void') {
+            [void]$sb.AppendLine("        ptr_${n}($($c[3]));")
+        } else {
+            [void]$sb.AppendLine("        return ptr_${n}($($c[3]));")
+        }
+        [void]$sb.AppendLine('    }')
+        if ($ret -eq 'VkResult') {
+            [void]$sb.AppendLine('    return VK_ERROR_INITIALIZATION_FAILED;')
+        } elseif ($ret -ne 'void') {
+            [void]$sb.AppendLine("    return (${ret})0;")
+        }
+        [void]$sb.AppendLine('}')
+    }
+    $cFile = "${dir}/vk_shim.c"
+    [IO.File]::WriteAllText($cFile, $sb.ToString(), [Text.UTF8Encoding]::new($false))
+
+    & "${OPT}/llvm/bin/clang.exe" -O2 -fms-runtime-lib=static -I"${PREFIX}/include" -c $cFile -o "${dir}/vk_shim.obj"
+    if ($LASTEXITCODE) { die 'vulkan shim compile failed' }
+    & "${OPT}/llvm/bin/llvm-lib.exe" "/out:${PREFIX}/lib/vulkan.lib" "${dir}/vk_shim.obj"
+    if ($LASTEXITCODE) { die 'vulkan shim llvm-lib failed' }
+    Copy-Item "${PREFIX}/lib/vulkan.lib" "${PREFIX}/lib/vulkan-1.lib" -Force
+    Write-Pc 'vulkan' 'Vulkan loader (runtime-loaded shim)' '1.4.368' '-L${libdir} -lvulkan' '-I${includedir}'
+    Finish-Stage
 }
 
 function build_spirv-headers {

@@ -7,19 +7,21 @@ By default, `--root` is the repository folder itself, so every intermediate and 
 Native Windows FFmpeg builds have traditionally taken one of two approaches:
 
 1. **MSVC `cl.exe` via `msbuild`** (FFmpeg's `msvc` toolchain): uses MSVC headers and libraries with `--toolchain=msvc`, which forces `clang-cl`/`cl` flag syntax inside `configure` and breaks many third-party packages that expect `-Wl,`, `-pthread`, or GCC-style flags.
-2. **MinGW cross-builds** (BtbN / `FFmpeg-Builds-SVT-AV1-Tritium`): uses MinGW-w64 headers, the MinGW CRT, and `libgcc`/`libstdc++`/`winpthread`, typically built in Linux Docker containers.
+2. **MinGW cross-builds**: uses MinGW-w64 headers, the MinGW CRT, and `libgcc`/`libstdc++`/`winpthread`, typically built in Linux Docker containers.
 
-`ffmpeg-llvm` takes a third path (following the `xav` approach): compiling natively on Windows (`windows-latest` in CI) with LLVM/Clang against the Microsoft MSVC CRT and Windows SDK, with nothing installed system-wide or registered with Windows Installer.
+This project takes a third path: compiling natively on Windows (`windows-latest` in CI) with LLVM/Clang against the Microsoft MSVC CRT and Windows SDK, with nothing installed system-wide or registered with Windows Installer.
 
 ### 1. Compiler: LLVM from GitHub Releases
 
 `build/toolchain.ps1` downloads `clang+llvm-<ver>-x86_64-pc-windows-msvc.tar.zst` from `https://github.com/llvm/llvm-project/releases` and unpacks only the required binaries and LLVM runtime files into `<root>/opt/llvm`. Version detection automatically picks the newest release and falls back through recent tags if a point release omits `x86_64` Windows assets.
 
-Builds invoke **`clang`** and **`clang++`** (the GNU-compatible driver mode), not `clang-cl`:
+Builds invoke **`clang`** and **`clang++`** (the GNU-compatible driver mode) exclusively:
 
 - They natively target `x86_64-pc-windows-msvc` (LLVM's default Windows triple).
 - They accept `-O3`, `-fms-runtime-lib=static`, `-fuse-ld=lld`, `-I...`, `-L...`, `-lfoo`, `-fPIC`, and `-D...`, matching the flag dialect expected by CMake's `Clang` compiler ID, Meson's `clang` backend, and FFmpeg's `configure`/`make`/`llvm-ar`/`lld-link` pipeline.
 - `-fms-runtime-lib=static` (`/MT`) instructs the driver to select the static MSVC CRT (`libcmt.lib` / `libcpmt.lib` via `#pragma comment(lib, ...)` / `--dependent-lib=libcmt`), and `--target=x86_64-pc-windows-msvc` produces COFF objects with the MSVC ABI and symbol decoration (no leading underscore on x86_64, `__imp_` for imports).
+
+OpenSSL overrides `VC-WIN64A` via OpenSSL's `OPENSSL_LOCAL_CONFIG_DIR` target hook (a custom `CLANG-WIN64A` config in the source tree): `CC=clang`, `AR=llvm-lib`, `LD=lld-link`, `RC=llvm-rc`, `coutflag=-o `, `no-makedepend`, and `-fms-compatibility-version=19`, with `-E` replacing the template's hardcoded `/EP` for `.S` preprocessing. It builds `libcrypto.lib`/`libssl.lib` via `nmake build_libs` with `/MT` and lists `-luser32 -lz` in its `.pc` files. OpenH264 uses its `OS=mingw_nt` Makefile only for its GNU-style rule syntax (`-o`, `LLVM-lib` output via `AR_OPTS='/out:$@'`, `LIBPREFIX=` and `LIBSUFFIX=lib`), compiled by `CC=clang CXX=clang++ AR=llvm-lib` with `-fms-runtime-lib=static -fno-stack-protector`, producing MSVC COFF `/MT` objects with zero MinGW symbols.
 
 ### 2. CRT & STL Without Installing Visual Studio
 
@@ -89,7 +91,8 @@ Several libraries assume POSIX APIs omitted by UCRT or GCC/MSVC quirks triggered
 - **`libvmaf`**: compiles a Win32 `CRITICAL_SECTION`/`CONDITION_VARIABLE`/`_beginthreadex` shim with namespace-isolated symbols (`wf_pthread_create`/`wf_pthread_detach` via header `#define`s, mutex/cond as `static inline`) merged into `vmaf.lib`. The `wf_` prefix avoids symbol collisions with `librist`, which embeds its own `contrib/pthread-shim.c` (`pthread_create`/`pthread_detach`).
 - **`aribb24`**: replaces `<unistd.h>` with `<io.h>` and folds a small `asprintf` helper into `aribb24.lib`.
 - **`LCEVCdec`**: replaces MSVC-only `_div128` with Clang `__uint128_t` arithmetic and passes `-DNOMINMAX`.
-- **`zvbi`**: `configure` requires a pthread link check with no opt-out, but the library never spawns threads (it only uses `pthread_mutex_*` and `pthread_once` for caller thread safety). WinForge supplies `CRITICAL_SECTION`/`InitOnceExecuteOnce` shims, pre-includes `wf_pre.h` (`_stricmp`/`localtime_s` wrappers, `ssize_t`, `S_IR*`, `_WINSOCKAPI_` guard), seeds the autoconf `ac_cv_lib_*` cache vars, builds only `src` (skipping `contrib/` demos that require `getopt`/`usleep`), folds the shim objects into `zvbi.lib`, and rewrites `<pthread.h>`/`<sys/time.h>` references out of the installed `libzvbi.h`.
+- **`zvbi`**: `configure` requires a pthread link check with no opt-out, but the library never spawns threads (it only uses `pthread_mutex_*` and `pthread_once` for caller thread safety). ffmpeg-llvm supplies `CRITICAL_SECTION`/`InitOnceExecuteOnce` shims, pre-includes `wf_pre.h` (`_stricmp`/`localtime_s` wrappers, `ssize_t`, `S_IR*`, `_WINSOCKAPI_` guard), seeds the autoconf `ac_cv_lib_*` cache vars, builds only `src` (skipping `contrib/` demos that require `getopt`/`usleep`), folds the shim objects into `zvbi.lib`, and rewrites `<pthread.h>`/`<sys/time.h>` references out of the installed `libzvbi.h`.
+- **`vulkan`**: `build_vulkan` runs `clang -E -P` on `<vulkan/vulkan.h>` (resolving `#ifdef` guards and expanding `VKAPI_CALL` to `__stdcall`), extracts the active Vulkan command prototypes that have a matching `PFN_vk*` typedef, and emits a single `vk_shim.c` compiled by `clang` into `vulkan.lib` (also copied as `vulkan-1.lib`). Each wrapper lazily loads `vulkan-1.dll` on first call via `InitOnceExecuteOnce` + `LoadLibraryExA(..., LOAD_LIBRARY_SEARCH_DEFAULT_DIRS)` + `GetProcAddress`, returning `VK_ERROR_INITIALIZATION_FAILED` (for `VkResult`) or `0`/`NULL` if `vulkan-1.dll` or a specific entry point isn't present. No import library for `vulkan-1.dll` is linked, so binaries have **no `vulkan-1.dll` PE import entry** (only `KERNEL32.dll`) and still launch on systems without Vulkan installed; per-instance/device entry points are resolved dynamically via `vkGetInstanceProcAddr`.
 - **`openal-soft`**: disables C++20 modules (`ALSOFT_ENABLE_MODULES=OFF`, since slim LLVM release archives omit `clang-scan-deps`) and adjusts attribute placement and narrowing diagnostics for `clang++`.
 - **`libdvdcss` / `libdvdread` / `libdvdnav`**: passes `PATH_MAX`, disables 32-bit `off_t` static asserts on UCRT, provides minimal `sys/time.h` and `unistd.h` shims, and adds variadic `printerrf`/`dprintf` macros for `libdvdnav`.
 - **`davs2` / `xavs2` / `libxvid`**: patches `__GNUC__`/`_MSC_VER` dual-defined branches to select Clang intrinsics instead of MSVC `__m128i` union members, passes `-DDAVS2_EXPORTS`/`-DXAVS2_EXPORTS` to prevent `__declspec(dllimport)` on static builds, and uses MSVC SEH `__try`/`__except` in `libxvid`.
@@ -100,11 +103,11 @@ Several libraries assume POSIX APIs omitted by UCRT or GCC/MSVC quirks triggered
 
 ## Build Script Mechanics (`build/build.ps1`)
 
-The PowerShell driver is modeled on xav's `build.ps1` and uses:
+The PowerShell driver uses:
 
 - **Atomic staging**: toolchains unpack into `.part` directories and are atomically renamed into place upon completion.
 - **Clean `PATH`**: restricts `PATH` to the staged tools, MSVC host tools needed for `nmake`, Git's `cmd`, and `System32`.
-- **Parallel DAG scheduling**: runs independent dependency builds out-of-process via `Start-Process pwsh` job slots managed by a dependency-DAG scheduler (analogous to xav's `bg`/`wait_n` worker pool) while respecting dependency order.
+- **Parallel builds with dependency ordering**: a library only starts building once its prerequisite libraries have finished; independent libraries build concurrently in separate worker processes.
 - **Drift-checked patching (`sedx`)**: applies `sed`-style anchored source replacements and throws an error if an expected anchor has moved upstream.
 
 ### Full CLI Reference
@@ -114,22 +117,22 @@ The PowerShell driver is modeled on xav's `build.ps1` and uses:
 | `--variant <name>` | `gpl` (default), `gpl-shared`, `lgpl`, `lgpl-shared`, `nonfree`, `nonfree-shared` |
 | `--branch <ref>` | `master` (default), `release/9.1`, `release/8.1`, or a tag such as `n9.1` |
 | `--root <dir>` | Workspace root without spaces (defaults to the repository root) |
-| `--only a,b,c` | Build only the listed DAG dependencies and their transitive dependencies |
+| `--only a,b,c` | Build only the listed libraries plus everything they depend on |
 | `--skip a,b` | Skip specific dependencies in the default selection |
 | `--jobs N` | Concurrent dependency build processes (default: auto from CPU count) |
 | `--inner N` | Parallel compile jobs per dependency process (`make -jN` / `ninja -jN`) |
 | `--clean` | Wipe `prefix`, `state`, and `stage` under `--root` before building |
 | `--lto` | Enable full LTO (`-flto=full`, `--enable-lto=full`) |
 | `--deps-only` | Build and install dependencies into `<root>/prefix` without building FFmpeg |
-| `--ffmpeg-only` | Skip the dependency DAG and build FFmpeg against libraries already in `<root>/prefix` |
-| `--keep-going` | Continue building independent DAG branches when a dependency fails, reporting all failures at the end |
+| `--ffmpeg-only` | Skip building dependencies and build FFmpeg against libraries already in `<root>/prefix` |
+| `--keep-going` | Keep building other libraries when one fails (skipping only those that depend on it), reporting all failures at the end |
 | `--sys-msvc` | Use a local Visual Studio + Windows SDK installation instead of unpacking Microsoft packages |
 | `--pkg-format 7z\|zip` | Archive format written to `artifacts/` (default: `7z`) |
 | `--update` | Re-fetch newer toolchains and refresh git trees |
 
 ## Dependencies, Exclusions & Patches
 
-Dependency pins live in `build/deps.psd1` and track `FFmpeg-Builds-SVT-AV1-Tritium`'s `scripts.d` definitions, scoped to Windows-relevant libraries.
+Dependency pins live in `build/deps.psd1`.
 
 ### Included Libraries
 
@@ -137,7 +140,7 @@ Dependency pins live in `build/deps.psd1` and track `FFmpeg-Builds-SVT-AV1-Triti
 - **Audio & DSP**: libopus, libvorbis, LAME (`libmp3lame`), TwoLAME, OpenCore AMR, libopenmpt, game-music-emu, libsoxr, libsamplerate, rubberband (without libsndfile), FFTW3, chromaprint, OpenAL, `fdk-aac` (`nonfree` variants only, with `--enable-nonfree`)
 - **Subtitles**: libass (+ FreeType, HarfBuzz, Fontconfig, FRIBIDI, libunibreak; DirectWrite enabled), libaribb24, libaribcaption, libzvbi (teletext)
 - **Images & filters**: libjxl, libwebp, libzimg, libvidstab, frei0r, LV2/lilv chain
-- **Hardware acceleration & frame servers**: `nv-codec-headers` (`ffnvcodec`, NVENC, NVDEC, CUVID), Intel `libvpl` (QSV), AMF, OpenCL (headers + static ICD loader), Vulkan (Vulkan-Headers + BtbN static shim loader + shaderc/glslc + libplacebo D3D11/Vulkan), SDL2 (`ffplay`), AviSynth headers, VapourSynth headers
+- **Hardware acceleration & frame servers**: `nv-codec-headers` (`ffnvcodec`, NVENC, NVDEC, CUVID), Intel `libvpl` (QSV), AMF, OpenCL (headers + static ICD loader), Vulkan (Vulkan-Headers + runtime-loaded `vulkan.lib` shim + shaderc/glslc + libplacebo D3D11/Vulkan), SDL2 (`ffplay`), AviSynth headers, VapourSynth headers
 - **Networking, optical media & core**: OpenSSL, Schannel (`--enable-schannel`), SRT, libssh, librist (+ mbedTLS), libcurl (with nghttp2, nghttp3, ngtcp2, and libpsl on FFmpeg 9.1+/master), libbluray (+ libudfread), DVD-Read / DVD-Nav / libdvdcss, libxml2, xz (`--enable-lzma`), zlib, iconv, snappy, libzmq
 
 ### Excluded Components
@@ -145,12 +148,12 @@ Dependency pins live in `build/deps.psd1` and track `FFmpeg-Builds-SVT-AV1-Triti
 | Component | Reason |
 |---|---|
 | X11 / XCB / `libX*` / `libxshmfence` / `xorg-macros`, PulseAudio, `libdrm`, `libpciaccess`, VAAPI-on-DRM | Linux/Unix display and audio infrastructure |
-| `whisper.cpp` | Disabled in Tritium/BtbN (commit `bfcf840`): `ggml` static archives and Vulkan/OpenCL backends bloat binary size and exceed runner disk quotas |
+| `whisper.cpp` | `ggml` static archives and GPU backends substantially increase binary size and build disk usage for a filter that still requires separate model weight files |
 | `mingw-w64` CRT/headers/pthreads, `mingw-std-threads` | Replaced by native MSVC CRT and Win32 threads |
 
-### Carried Patches (`patches/`)
+### Source Patches (`patches/`)
 
-Patches ported from `FFmpeg-Builds-SVT-AV1-Tritium`:
+Applied automatically during the build (`git apply` via `patch_apply`):
 
 - `patches/ffmpeg/<branch>.patch`: SVT-AV1-Tritium wrapper updates and Y4M `LENGTH=` support.
 - `patches/aom/*.patch`: built-in VMAF model fallback when `CONFIG_TUNE_VMAF=1`.

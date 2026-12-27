@@ -181,6 +181,13 @@ foreach ($k in $script:OPTS.Keys) { $script:CHILD_OPTS[$k] = $script:OPTS[$k] }
 function get_pin_rev($name) {
     $p = $PINS[$name]
     if ($p['Commit']) { return $p['Commit'] }
+    if ($p['Headers'] -and $p['Loader']) {
+        $mh = [regex]::Match($p['Headers'], '([0-9a-f]{40})')
+        $ml = [regex]::Match($p['Loader'], '([0-9a-f]{40})')
+        $h = if ($mh.Success) { $mh.Groups[1].Value } else { $p['Headers'] }
+        $l = if ($ml.Success) { $ml.Groups[1].Value } else { $p['Loader'] }
+        return "${h}+${l}"
+    }
     return $p['Url']
 }
 

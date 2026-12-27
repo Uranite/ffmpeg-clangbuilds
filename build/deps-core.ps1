@@ -97,29 +97,72 @@ function build_openssl {
     $perl = find_perl
     if (!$perl) { throw 'Perl with Locale::Maketext::Simple not found for OpenSSL' }
     Remove-Item Env:PERL5LIB, Env:PERL5OPT -ErrorAction Ignore
+
+    # VC-WIN64A uses MSVC flags (/Fo, /Zs, /EP); override via OpenSSL's OPENSSL_LOCAL_CONFIG_DIR target hook for clang GNU driver
+    $tmplPath = "${s}/Configurations/windows-makefile.tmpl"
+    $tmpl = [IO.File]::ReadAllText($tmplPath)
+    if ($tmpl.Contains('$(CC) /EP -D__ASSEMBLER__')) {
+        [IO.File]::WriteAllText($tmplPath, $tmpl.Replace('$(CC) /EP -D__ASSEMBLER__', '$(CC) -E -D__ASSEMBLER__'), [Text.UTF8Encoding]::new($false))
+    }
+    $cnfDir = "${s}/wf-local-cnf"
+    New-Item -ItemType Directory -Force $cnfDir | Out-Null
+    @'
+my %targets = (
+    "CLANG-WIN64A" => {
+        inherit_from => [ "VC-WIN64A" ],
+        CC           => "clang",
+        CXX          => "clang++",
+        CPP          => "clang -E",
+        AR           => "llvm-lib",
+        LD           => "lld-link",
+        RC           => "llvm-rc",
+        coutflag     => "-o ",
+        ldoutflag    => "-o ",
+        aroutflag    => "/out:",
+        asoutflag    => "-o ",
+        rcoutflag    => "/fo",
+        ld_resp_delim => " ",
+        ar_resp_delim => " ",
+        makedep_scheme => undef,
+        CFLAGS       => "-O2 -fms-runtime-lib=static -fms-compatibility-version=19 -Wno-everything",
+        cflags       => "-fms-runtime-lib=static",
+        lib_cflags   => "-fms-runtime-lib=static",
+        bin_cflags   => "-fms-runtime-lib=static",
+        shared_cflags => "-fms-runtime-lib=static",
+        ARFLAGS      => "/nologo",
+        LDFLAGS      => "-fuse-ld=lld -fms-runtime-lib=static",
+        lddefflag    => "",
+        ldresflag    => " ",
+        ld_implib_flag => "",
+        bin_lflags   => "-Wl,/subsystem:console,/opt:ref",
+        ex_libs      => "ws2_32.lib gdi32.lib advapi32.lib crypt32.lib user32.lib",
+        perl_platform => "Windows::MSVC",
+        build_scheme => add("VC-common", { separator => undef }),
+    },
+);
+'@ | Set-Content "${cnfDir}/wf-clang-win64.conf" -Encoding ascii
+
     $nmake = "${MSVC_DIR}/bin/Hostx64/x64/nmake.exe".Replace('/', '\')
-    $oldCc = $env:CC; $oldAr = $env:AR; $oldCf = $env:CFLAGS
-    $env:CC = 'clang-cl'; $env:AR = 'llvm-lib'; $env:CFLAGS = '/O2 /MT -D_CRT_SECURE_NO_WARNINGS'
+    $oldCnf = $env:OPENSSL_LOCAL_CONFIG_DIR
+    Push-Location $s
     try {
-        Push-Location $s
-        $plib = Join-Path (Split-Path $perl -Parent) '../lib'
-        # openssl install_sw requires missing ossl_static.pdb
-        & $perl "-I$plib" Configure VC-WIN64A threads no-shared no-tests no-apps no-legacy no-ssl3 enable-camellia enable-ec enable-srp zlib "--with-zlib-include=${PREFIX}/include" "--with-zlib-lib=${PREFIX}/lib/zlib.lib" "--prefix=${PREFIX}" --libdir=lib
+        $env:OPENSSL_LOCAL_CONFIG_DIR = $cnfDir
+        & $perl Configure CLANG-WIN64A AR=llvm-lib threads no-shared no-tests no-apps no-legacy no-ssl3 no-makedepend enable-camellia enable-ec enable-srp zlib "--with-zlib-include=${PREFIX}/include" "--with-zlib-lib=${PREFIX}/lib/z.lib" "--prefix=${PREFIX}" --libdir=lib
         if ($LASTEXITCODE) { die 'OpenSSL Configure failed' }
-        & $nmake build_sw
-        if ($LASTEXITCODE) { die 'OpenSSL nmake build_sw failed' }
+        & $nmake build_libs
+        if ($LASTEXITCODE) { die 'OpenSSL nmake build_libs failed' }
         New-Item -ItemType Directory -Force "${PREFIX}/include/openssl" | Out-Null
         Copy-Item "${s}/include/openssl/*.h" "${PREFIX}/include/openssl/" -Force -ErrorAction Ignore
         Get-ChildItem "${PREFIX}/include/openssl" -Filter '*.h.in' -ErrorAction Ignore | Remove-Item -Force -ErrorAction Ignore
         Copy-Item libssl.lib, libcrypto.lib "${PREFIX}/lib/" -Force
         Copy-Item libssl.lib "${PREFIX}/lib/ssl.lib" -Force
         Copy-Item libcrypto.lib "${PREFIX}/lib/crypto.lib" -Force
-        Write-Pc 'libssl' 'OpenSSL Secure Sockets Layer' '3.6.5' '-L${libdir} -lssl -lcrypto -lcrypt32 -lws2_32 -ladvapi32' '-I${includedir}'
-        Write-Pc 'libcrypto' 'OpenSSL libcrypto' '3.6.5' '-L${libdir} -lcrypto -lcrypt32 -lws2_32 -ladvapi32' '-I${includedir}'
-        Write-Pc 'openssl' 'OpenSSL' '3.6.5' '-L${libdir} -lssl -lcrypto -lcrypt32 -lws2_32 -ladvapi32' '-I${includedir}'
+        Write-Pc 'libssl' 'OpenSSL Secure Sockets Layer' '3.6.5' '-L${libdir} -lssl -lcrypto -lcrypt32 -lws2_32 -ladvapi32 -luser32 -lz' '-I${includedir}'
+        Write-Pc 'libcrypto' 'OpenSSL libcrypto' '3.6.5' '-L${libdir} -lcrypto -lcrypt32 -lws2_32 -ladvapi32 -luser32 -lz' '-I${includedir}'
+        Write-Pc 'openssl' 'OpenSSL' '3.6.5' '-L${libdir} -lssl -lcrypto -lcrypt32 -lws2_32 -ladvapi32 -luser32 -lz' '-I${includedir}'
     } finally {
         Pop-Location
-        $env:CC = $oldCc; $env:AR = $oldAr; $env:CFLAGS = $oldCf
+        $env:OPENSSL_LOCAL_CONFIG_DIR = $oldCnf
     }
 }
 

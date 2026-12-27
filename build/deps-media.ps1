@@ -269,12 +269,22 @@ function build_openjpeg {
 
 function build_openh264 {
     enter_src 'openh264'; $s = $script:SRC_DIR
-    # openh264 msvc makefile: nasm win64 + static openh264.lib only
+    # openh264 mingw_nt makefile uses GNU-style flags (-o, AR_OPTS with target path) while CC/CXX=clang target MSVC ABI + /MT
+    $shimEnv = get_msys_env
     $body = @"
 set -e
-$(get_msys_env)
+$shimEnv
+export INCLUDE='${env:INCLUDE}'
+export LIB='${env:LIB}'
 cd $(posix_path $s)
-make -j$($script:INNER_JOBS) OS=msvc ARCH=x86_64 BUILDTYPE=Release DEBUGSYMBOLS=False CC=clang-cl CXX=clang-cl AR=llvm-lib ASMFLAGS_PLATFORM='-DWIN64' CFLAGS_EXTRA='-O2 -MT -D_CRT_SECURE_NO_WARNINGS' openh264.lib
+make OS=mingw_nt clean > /dev/null 2>&1 || true
+make -j$($script:INNER_JOBS) OS=mingw_nt ARCH=x86_64 BUILDTYPE=Release DEBUGSYMBOLS=False USE_STACK_PROTECTOR=No \
+  CC=clang CXX=clang++ AR=llvm-lib \
+  LIBPREFIX= LIBSUFFIX=lib AR_OPTS='/out:`$@' \
+  ASMFLAGS_PLATFORM='-DWIN64' \
+  CFLAGS='$($env:COMMON_CFLAGS) -fno-stack-protector' \
+  CXXFLAGS='$($env:COMMON_CFLAGS) -fno-stack-protector' \
+  openh264.lib
 mkdir -p '${PREFIX}/include/wels' '${PREFIX}/lib'
 cp -f codec/api/wels/*.h '${PREFIX}/include/wels/'
 cp -f openh264.lib '${PREFIX}/lib/openh264.lib'
