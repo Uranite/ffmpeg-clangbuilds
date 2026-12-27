@@ -234,7 +234,7 @@ if (Test-Path $trainLlvm) { Remove-Item -Recurse -Force $trainLlvm }
 Copy-Item -Recurse -Force "${s2Inst}" $trainLlvm
 
 $env:PATH = "${LLVM0}/bin;${OPT}/cmake/bin;${OPT}/ninja;${OPT}/python;${OPT}/nasm;" + $env:PATH
-$env:LLVM_PROFILE_FILE = "${profDir}/train_%p_%m.profraw"
+$env:LLVM_PROFILE_FILE = "${profDir}/train_%8m.profraw"
 log "Training PGO on full native project dependency and FFmpeg builds"
 & pwsh -NoProfile -ExecutionPolicy Bypass -File "${repoRoot}/build/build.ps1" --root $trainRoot --llvm $trainLlvm --jobs 2 --inner $([Math]::Max(2, [int]($Jobs / 2))) --no-native
 if ($LASTEXITCODE) { throw "instrumented full training build failed ($LASTEXITCODE)" }
@@ -242,8 +242,10 @@ Remove-Item Env:LLVM_PROFILE_FILE -ErrorAction Ignore
 
 $rawFiles = @(Get-ChildItem -Path $profDir -Filter '*.profraw' -File -ErrorAction Ignore | ForEach-Object FullName)
 log "Collected $($rawFiles.Count) .profraw profile files"
-if ($rawFiles.Count -lt 10) { throw "too few profraw files generated ($($rawFiles.Count))" }
-& $profdataExe merge --sparse=true -output="$profData" @rawFiles
+if ($rawFiles.Count -lt 1) { throw "no profraw files generated" }
+$profList = "${WorkDir}/profraw.list"
+[IO.File]::WriteAllLines($profList, $rawFiles, [Text.UTF8Encoding]::new($false))
+& $profdataExe merge --sparse=true --input-files="$profList" -output="$profData"
 if ($LASTEXITCODE) { throw "llvm-profdata merge failed ($LASTEXITCODE)" }
 log "Merged profile size: $((Get-Item $profData).Length) bytes"
 
@@ -282,7 +284,7 @@ Copy-Item -Recurse -Force "${s3Inst}/*" $pkgDir/
 $manifest = [ordered]@{
     llvmVersion = $Version
     tag = $ref
-    sourceCommit = (git ls-remote https://github.com/llvm/llvm-project.git "refs/tags/$ref" | ForEach-Object { ($_ -split '\s+')[0] })
+    sourceCommit = (git ls-remote https://github.com/llvm/llvm-project.git "refs/tags/$ref" | ForEach-Object { ($_ -split '\s+')[0] } | Select-Object -First 1)
     buildType = 'IR PGO'
     projects = $Projects
     targets = $Targets
