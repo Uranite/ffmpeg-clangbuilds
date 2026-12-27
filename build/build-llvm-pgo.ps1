@@ -175,8 +175,8 @@ function Invoke-CMakeBuild($name, $dir, $extraArgs, $buildTargets) {
     }
 }
 
-function Copy-ToolchainExtras($buildDir, $toDir) {
-    # stage clang + LLVM binaries built in $buildDir/bin plus builtin headers and compiler-rt runtime libs
+$expectedExes = @('clang', 'clang++', 'lld-link', 'llvm-ar', 'llvm-lib', 'llvm-nm', 'llvm-ranlib', 'llvm-strip', 'llvm-rc', 'llvm-mt', 'llvm-profdata', 'llvm-strings', 'llvm-objcopy', 'llvm-objdump', 'llvm-dlltool', 'llvm-readobj', 'llvm-link', 'opt')
+function Copy-ToolchainExtras($buildDir, $toDir, [switch]$StrictFinal) {
     New-Item -ItemType Directory -Force "${toDir}/bin" | Out-Null
     foreach ($exe in Get-ChildItem "${buildDir}/bin" -Filter '*.exe' -File -ErrorAction Ignore) {
         Copy-Item -Force $exe.FullName "${toDir}/bin"
@@ -184,9 +184,15 @@ function Copy-ToolchainExtras($buildDir, $toDir) {
     foreach ($dll in Get-ChildItem "${buildDir}/bin" -Filter '*.dll' -File -ErrorAction Ignore) {
         Copy-Item -Force $dll.FullName "${toDir}/bin"
     }
-    foreach ($tool in 'clang', 'clang++', 'lld-link', 'llvm-ar', 'llvm-lib', 'llvm-nm', 'llvm-ranlib', 'llvm-strip', 'llvm-rc', 'llvm-mt', 'llvm-profdata', 'llvm-strings', 'llvm-objcopy', 'llvm-objdump', 'llvm-dlltool', 'llvm-readobj', 'llvm-link', 'opt') {
-        if (!(Test-Path "${toDir}/bin/$tool.exe") -and (Test-Path "$LLVM0/bin/$tool.exe")) {
-            Copy-Item -Force "$LLVM0/bin/$tool.exe" "${toDir}/bin/$tool.exe"
+    if ($StrictFinal) {
+        foreach ($tool in $expectedExes) {
+            if (!(Test-Path "${toDir}/bin/$tool.exe")) { throw "final stage did not build expected tool: $tool.exe" }
+        }
+    } else {
+        foreach ($tool in $expectedExes) {
+            if (!(Test-Path "${toDir}/bin/$tool.exe") -and (Test-Path "$LLVM0/bin/$tool.exe")) {
+                Copy-Item -Force "$LLVM0/bin/$tool.exe" "${toDir}/bin/$tool.exe"
+            }
         }
     }
     foreach ($destRoot in @($buildDir, $toDir)) {
@@ -195,7 +201,7 @@ function Copy-ToolchainExtras($buildDir, $toDir) {
             Copy-Item -Recurse -Force "${buildDir}/lib/clang" "${destRoot}/lib/"
         }
         $sRtDir = (Get-ChildItem "${destRoot}/lib/clang" -Directory -ErrorAction Ignore | Sort-Object Name -Descending | Select-Object -First 1).FullName
-        if ($sRtDir) {
+        if (!$StrictFinal -and $sRtDir) {
             $winDir = "${sRtDir}/lib/windows"
             $gnuDir = "${sRtDir}/lib/x86_64-pc-windows-msvc"
             New-Item -ItemType Directory -Force $winDir, $gnuDir | Out-Null
@@ -339,12 +345,45 @@ $stage3Flags = $commonProf + @(
     "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -flto=thin -fms-runtime-lib=static",
     "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -flto=thin -fms-runtime-lib=static"
 )
-$finalTools = @('clang', 'lld', 'llvm-ar', 'llvm-lib', 'llvm-nm', 'llvm-ranlib', 'llvm-strip', 'llvm-rc', 'llvm-mt', 'llvm-profdata', 'llvm-strings', 'llvm-objcopy', 'llvm-objdump', 'llvm-dlltool', 'llvm-readobj', 'llvm-link', 'opt', 'llvm-config', 'llvm-tblgen', 'clang-tblgen')
+$finalTools = @('clang', 'clang++', 'lld', 'lld-link', 'llvm-ar', 'llvm-lib', 'llvm-nm', 'llvm-ranlib', 'llvm-strip', 'llvm-rc', 'llvm-mt', 'llvm-profdata', 'llvm-strings', 'llvm-objcopy', 'llvm-objdump', 'llvm-dlltool', 'llvm-readobj', 'llvm-link', 'opt', 'llvm-config', 'llvm-tblgen', 'clang-tblgen')
 Invoke-CMakeBuild 'stage3' $s3Dir $stage3Flags $finalTools
 
 $s3Inst = "${WorkDir}/out-stage3"
-Copy-ToolchainExtras $s3Dir "${s3Inst}"
+Copy-ToolchainExtras $s3Dir "${s3Inst}" -StrictFinal
 if (!$KeepStages) { Remove-Item -Recurse -Force -ErrorAction Ignore $s3Dir, $s1Inst }
+
+# compiler-rt builtins + profile runtime compiled from source by final PGO clang (no stage-0 runtime libs)
+$crtBuild = "${WorkDir}/crt-build"
+$crtOut = "${WorkDir}/crt-out"
+$s3Bin = "${s3Inst}/bin"
+log "Building compiler-rt builtins and profile runtime with final PGO clang"
+& $cmakeExe -G Ninja -S "${srcDir}/compiler-rt" -B $crtBuild `
+    -DCMAKE_BUILD_TYPE=Release `
+    "-DCMAKE_C_COMPILER=${s3Bin}/clang.exe" "-DCMAKE_CXX_COMPILER=${s3Bin}/clang++.exe" `
+    '-DCMAKE_C_COMPILER_TARGET=x86_64-pc-windows-msvc' '-DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-windows-msvc' `
+    "-DCMAKE_LINKER=${s3Bin}/ld.lld.exe" "-DCMAKE_AR=${s3Bin}/llvm-ar.exe" `
+    "-DCMAKE_RANLIB=${s3Bin}/llvm-ranlib.exe" "-DCMAKE_RC_COMPILER=${s3Bin}/llvm-rc.exe" "-DCMAKE_MT=${s3Bin}/llvm-mt.exe" `
+    "-DLLVM_COMMON_CMAKE_UTILS=${srcDir}/cmake" -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded `
+    '-DCMAKE_C_FLAGS=-O3 -fms-runtime-lib=static' '-DCMAKE_CXX_FLAGS=-O3 -fms-runtime-lib=static' `
+    "-DCMAKE_INSTALL_PREFIX=${crtOut}" `
+    '-DCOMPILER_RT_BUILD_BUILTINS=ON' '-DCOMPILER_RT_BUILD_PROFILE=ON' `
+    '-DCOMPILER_RT_BUILD_SANITIZERS=OFF' '-DCOMPILER_RT_BUILD_XRAY=OFF' `
+    '-DCOMPILER_RT_BUILD_LIBFUZZER=OFF' '-DCOMPILER_RT_BUILD_MEMPROF=OFF' `
+    '-DCOMPILER_RT_BUILD_ORC=OFF' '-DCOMPILER_RT_BUILD_GWP_ASAN=OFF' '-DCOMPILER_RT_BUILD_CTX_PROFILE=OFF' `
+    > "${WorkDir}/configure-crt.log" 2>&1
+if ($LASTEXITCODE) { Get-Content "${WorkDir}/configure-crt.log" -Tail 30 | ForEach-Object { Write-Host $_ }; throw 'compiler-rt cmake configure failed' }
+& $cmakeExe --build $crtBuild --parallel $Jobs > "${WorkDir}/build-crt.log" 2>&1
+if ($LASTEXITCODE) { Get-Content "${WorkDir}/build-crt.log" -Tail 30 | ForEach-Object { Write-Host $_ }; throw 'compiler-rt build failed' }
+& $cmakeExe --install $crtBuild >> "${WorkDir}/build-crt.log" 2>&1
+if ($LASTEXITCODE) { throw 'compiler-rt install failed' }
+
+$s3RtDir = (Get-ChildItem "${s3Inst}/lib/clang" -Directory | Sort-Object Name -Descending | Select-Object -First 1).FullName
+foreach ($sub in 'lib/windows', 'lib/x86_64-pc-windows-msvc') { New-Item -ItemType Directory -Force "${s3RtDir}/${sub}" | Out-Null }
+Copy-Item -Force "${crtOut}/lib/windows/clang_rt.builtins-x86_64.lib" "${s3RtDir}/lib/windows/clang_rt.builtins-x86_64.lib"
+Copy-Item -Force "${crtOut}/lib/windows/clang_rt.profile-x86_64.lib" "${s3RtDir}/lib/windows/clang_rt.profile-x86_64.lib"
+Copy-Item -Force "${crtOut}/lib/windows/clang_rt.builtins-x86_64.lib" "${s3RtDir}/lib/x86_64-pc-windows-msvc/clang_rt.builtins.lib"
+Copy-Item -Force "${crtOut}/lib/windows/clang_rt.profile-x86_64.lib" "${s3RtDir}/lib/x86_64-pc-windows-msvc/clang_rt.profile.lib"
+if (!$KeepStages) { Remove-Item -Recurse -Force -ErrorAction Ignore $crtBuild, $crtOut }
 
 # Validate final PGO compiler
 $verOut = & "${s3Inst}/bin/clang.exe" --version 2>&1
