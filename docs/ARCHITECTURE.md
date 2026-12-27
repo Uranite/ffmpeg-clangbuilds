@@ -1,4 +1,4 @@
-# ffmpeg-llvm Native Windows Build Architecture
+# ffmpeg-clang Native Windows Build Architecture
 
 ## Why This Works Without MSYS2 or MinGW
 
@@ -84,12 +84,12 @@ Some upstreams run host-side code generators or build scripts while compiling fo
 
 ## Windows/POSIX Portability Shims
 
-Several libraries assume POSIX APIs omitted by UCRT or GCC/MSVC quirks triggered when Clang defines both `__GNUC__` and `_MSC_VER`. Rather than introducing MinGW or pthread DLLs, `ffmpeg-llvm` patches or embeds small native Win32 shims into the libraries themselves:
+Several libraries assume POSIX APIs omitted by UCRT or GCC/MSVC quirks triggered when Clang defines both `__GNUC__` and `_MSC_VER`. Rather than introducing MinGW or pthread DLLs, `ffmpeg-clang` patches or embeds small native Win32 shims into the libraries themselves:
 
 - **`libvmaf`**: compiles a Win32 `CRITICAL_SECTION`/`CONDITION_VARIABLE`/`_beginthreadex` shim with namespace-isolated symbols (`fl_pthread_create`/`fl_pthread_detach` via header `#define`s, mutex/cond as `static inline`) merged into `vmaf.lib`. The `fl_` prefix avoids symbol collisions with `librist`, which embeds its own `contrib/pthread-shim.c` (`pthread_create`/`pthread_detach`).
 - **`aribb24`**: replaces `<unistd.h>` with `<io.h>` and folds a small `asprintf` helper into `aribb24.lib`.
 - **`LCEVCdec`**: replaces MSVC-only `_div128` with Clang `__uint128_t` arithmetic and passes `-DNOMINMAX`.
-- **`zvbi`**: `configure` requires a pthread link check with no opt-out, but the library never spawns threads (it only uses `pthread_mutex_*` and `pthread_once` for caller thread safety). ffmpeg-llvm supplies `CRITICAL_SECTION`/`InitOnceExecuteOnce` shims, pre-includes `fl_pre.h` (`_stricmp`/`localtime_s` wrappers, `ssize_t`, `S_IR*`, `_WINSOCKAPI_` guard), seeds the autoconf `ac_cv_lib_*` cache vars, builds only `src` (skipping `contrib/` demos that require `getopt`/`usleep`), folds the shim objects into `zvbi.lib`, and rewrites `<pthread.h>`/`<sys/time.h>` references out of the installed `libzvbi.h`.
+- **`zvbi`**: `configure` requires a pthread link check with no opt-out, but the library never spawns threads (it only uses `pthread_mutex_*` and `pthread_once` for caller thread safety). ffmpeg-clang supplies `CRITICAL_SECTION`/`InitOnceExecuteOnce` shims, pre-includes `fl_pre.h` (`_stricmp`/`localtime_s` wrappers, `ssize_t`, `S_IR*`, `_WINSOCKAPI_` guard), seeds the autoconf `ac_cv_lib_*` cache vars, builds only `src` (skipping `contrib/` demos that require `getopt`/`usleep`), folds the shim objects into `zvbi.lib`, and rewrites `<pthread.h>`/`<sys/time.h>` references out of the installed `libzvbi.h`.
 - **`vulkan`**: `build_vulkan` runs `clang -E -P` on `<vulkan/vulkan.h>` (resolving `#ifdef` guards and expanding `VKAPI_CALL` to `__stdcall`), extracts the active Vulkan command prototypes that have a matching `PFN_vk*` typedef, and emits a single `vk_shim.c` compiled by `clang` into `vulkan.lib` (also copied as `vulkan-1.lib`). Each wrapper lazily loads `vulkan-1.dll` on first call via `InitOnceExecuteOnce` + `LoadLibraryExA(..., LOAD_LIBRARY_SEARCH_DEFAULT_DIRS)` + `GetProcAddress`, returning `VK_ERROR_INITIALIZATION_FAILED` (for `VkResult`) or `0`/`NULL` if `vulkan-1.dll` or a specific entry point isn't present. No import library for `vulkan-1.dll` is linked, so binaries have **no `vulkan-1.dll` PE import entry** (only `KERNEL32.dll`) and still launch on systems without Vulkan installed; per-instance/device entry points are resolved dynamically via `vkGetInstanceProcAddr`.
 - **`openal-soft`**: disables C++20 modules (`ALSOFT_ENABLE_MODULES=OFF` with `CMAKE_CXX_SCAN_FOR_MODULES=OFF`, avoiding C++20 module dependency scanning which requires `clang-scan-deps` and C++20 mode; modules are purely an alternative header-import mechanism in OpenAL Soft so plain C++17 `#include` builds are identical) and adjusts attribute placement and narrowing diagnostics for `clang++`.
 - **`libdvdcss` / `libdvdread` / `libdvdnav`**: passes `PATH_MAX`, disables 32-bit `off_t` static asserts on UCRT, provides minimal `sys/time.h` and `unistd.h` shims, and adds variadic `printerrf`/`dprintf` macros for `libdvdnav`.

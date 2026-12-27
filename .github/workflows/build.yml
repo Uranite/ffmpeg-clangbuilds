@@ -1,4 +1,4 @@
-name: Build FFmpeg (Native Windows LLVM)
+name: Build FFmpeg (Native Windows Clang)
 
 on:
   push:
@@ -164,7 +164,7 @@ jobs:
           sha256sum *.7z > checksums.sha256
 
           {
-            echo "## ffmpeg-llvm native Windows builds (LLVM + MSVC/UCRT, built on windows-latest)"
+            echo "## ffmpeg-clang native Windows builds (Clang + MSVC/UCRT, built on windows-latest)"
             echo
             echo "Built 100% natively on Windows with LLVM \`clang\`/\`clang++\`, \`lld-link\`, \`llvm-ar\` and Microsoft MSVC static CRT (\`/MT\` / \`libcmt\`/\`libcpmt\`) and Windows SDK headers/libs."
             echo

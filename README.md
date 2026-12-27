@@ -1,4 +1,4 @@
-# ffmpeg-llvm
+# ffmpeg-clang
 
 Native Windows x64 builds of FFmpeg compiled with Clang on Windows, rather than cross-compiled from Linux or built with MinGW.
 
