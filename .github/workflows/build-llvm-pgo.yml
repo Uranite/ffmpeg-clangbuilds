@@ -93,10 +93,25 @@ jobs:
       - name: Free disk space on runner
         shell: pwsh
         run: |
-          foreach ($d in @('C:\Android', 'C:\Program Files\Android', 'C:\Program Files (x86)\dotnet\sdk')) {
+          $before = [math]::Round((Get-PSDrive -Name C).Free / 1GB, 1)
+          $dirs = @(
+            'C:\Android',
+            'C:\Program Files\Android',
+            'C:\Program Files (x86)\Android',
+            'C:\Program Files\dotnet',
+            'C:\Program Files (x86)\dotnet',
+            'C:\hostedtoolcache',
+            'C:\msys64',
+            'C:\Program Files\LLVM',
+            'C:\vcpkg',
+            'C:\SeleniumWebDrivers',
+            'C:\Program Files\Microsoft SDKs\Azure'
+          )
+          foreach ($d in $dirs) {
             if (Test-Path $d) { Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $d }
           }
-          Get-PSDrive -Name C | Select-Object Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB, 1)}} | Format-Table
+          $after = [math]::Round((Get-PSDrive -Name C).Free / 1GB, 1)
+          Write-Host "C: free space: ${before} GB -> ${after} GB (+$([math]::Round($after - $before, 1)) GB)"
 
       - name: Run LLVM PGO build
         shell: pwsh
