@@ -19,7 +19,6 @@ $script:MSYS_PKGS = @(
     'automake-wrapper-20261107-1-any.pkg.tar.zst',
     'libtool-2.6.2-2-x86_64.pkg.tar.zst',
     'autoconf-archive-2026.11.11-1-any.pkg.tar.zst',
-    'gettext-devel-0.22.5-1-x86_64.pkg.tar.zst',
     'pkgconf-2.5.1-1-x86_64.pkg.tar.zst',
     'gperf-3.3-1-x86_64.pkg.tar.zst'
 )
@@ -335,8 +334,6 @@ function setup_msys {
             if ($LASTEXITCODE) { throw "MSYS2 package decompress failed: $p" }
             if ($p -like 'pkgconf-*') {
                 & "$env:SystemRoot/System32/tar.exe" -xf $tar -C $m --exclude='./.PKGINFO' 'usr/share/aclocal' 2>$null
-            } elseif ($p -like 'gettext-*') {
-                & "$env:SystemRoot/System32/tar.exe" -xf $tar -C $m --exclude='./.PKGINFO' 'usr/share/aclocal' 'usr/share/gettext' 2>$null
             } else {
                 & "$env:SystemRoot/System32/tar.exe" -xf $tar -C $m --exclude='./.PKGINFO' --exclude='usr/lib/pkgconfig' --exclude='usr/lib/libltdl*' --exclude='usr/bin/envsubst.exe' --exclude='usr/bin/msg*.exe' --exclude='usr/bin/xgettext.exe' --exclude='usr/bin/gettext.exe' --exclude='usr/bin/ngettext.exe' 2>$null
             }
