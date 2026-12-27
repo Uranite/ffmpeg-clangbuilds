@@ -13,8 +13,8 @@ if (!(Test-Path $ffmpeg)) { throw "ffmpeg.exe not found in $binDir" }
 $readobj = Get-Command llvm-readobj -CommandType Application -ErrorAction SilentlyContinue
 if ($readobj) {
     $readobj = $readobj.Source
-} elseif (Test-Path 'C:\wf\opt\llvm\bin\llvm-readobj.exe') {
-    $readobj = 'C:\wf\opt\llvm\bin\llvm-readobj.exe'
+} elseif (Test-Path (Join-Path (Split-Path $PSScriptRoot) 'opt/llvm/bin/llvm-readobj.exe')) {
+    $readobj = Join-Path (Split-Path $PSScriptRoot) 'opt/llvm/bin/llvm-readobj.exe'
 } else {
     $readobj = $null
 }

@@ -299,13 +299,145 @@ function build_libwebp {
 
 function build_zvbi {
     enter_src 'zvbi'; $s = $script:SRC_DIR
-    $oldCf = $env:CFLAGS
-    $env:CFLAGS = "$oldCf -Dclose=_close -Dstrdup=strdup"
-    try {
-        at $s 'build-wf' @("--prefix=${PREFIX}", '--disable-dependency-tracking', '--disable-shared', '--enable-static', '--without-doxygen', '--without-x', '--disable-dvb', '--disable-bktr', '--disable-nls', '--disable-proxy') -Autoreconf -makeCmd 'make -C src -j4' -installCmd 'make -C src install && make SUBDIRS=. install'
-    } finally { $env:CFLAGS = $oldCf }
+    # zvbi never spawns threads; only locks shared state with pthread_mutex_*/pthread_once
+    $sh = "${s}/wf-win32-shim"
+    New-Item -ItemType Directory -Force "${sh}/sys" | Out-Null
+    @'
+#pragma once
+#include <stdlib.h>
+#pragma push_macro("warning")
+#undef warning
+#include <windows.h>
+#pragma pop_macro("warning")
+typedef CRITICAL_SECTION pthread_mutex_t;
+typedef INIT_ONCE pthread_once_t;
+#define PTHREAD_ONCE_INIT INIT_ONCE_STATIC_INIT
+static inline int pthread_mutex_init(pthread_mutex_t *m, const void *a) { (void)a; InitializeCriticalSection(m); return 0; }
+static inline int pthread_mutex_destroy(pthread_mutex_t *m) { DeleteCriticalSection(m); return 0; }
+static inline int pthread_mutex_lock(pthread_mutex_t *m) { EnterCriticalSection(m); return 0; }
+static inline int pthread_mutex_unlock(pthread_mutex_t *m) { LeaveCriticalSection(m); return 0; }
+static inline int pthread_mutex_trylock(pthread_mutex_t *m) { return TryEnterCriticalSection(m) ? 0 : 16; }
+int wf_zvbi_pthread_once(pthread_once_t *o, void (*fn)(void));
+#define pthread_once wf_zvbi_pthread_once
+'@ | Set-Content "${sh}/pthread.h" -Encoding ascii
+    @'
+#include "pthread.h"
+typedef void (*wf_once_fn)(void);
+static BOOL CALLBACK wf_once_tramp(PINIT_ONCE once, PVOID param, PVOID *ctx) {
+    (void)once; (void)ctx;
+    ((wf_once_fn)param)();
+    return TRUE;
+}
+int wf_zvbi_pthread_once(pthread_once_t *o, void (*fn)(void)) {
+    return InitOnceExecuteOnce(o, wf_once_tramp, (PVOID)fn, NULL) ? 0 : 1;
+}
+'@ | Set-Content "${sh}/once.c" -Encoding ascii
+    @'
+#pragma once
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <sys/stat.h>
+#include <BaseTsd.h>
+#ifndef _SSIZE_T_DEFINED
+#define _SSIZE_T_DEFINED
+typedef SSIZE_T ssize_t;
+#endif
+#ifndef SSIZE_MAX
+#define SSIZE_MAX _I64_MAX
+#endif
+#ifndef S_IRUSR
+#define S_IRUSR 0x0100
+#define S_IWUSR 0x0080
+#define S_IRGRP 0x0020
+#define S_IWGRP 0x0010
+#define S_IROTH 0x0004
+#define S_IWOTH 0x0002
+#endif
+#ifndef S_ISREG
+#define S_ISREG(m) (((m) & _S_IFMT) == _S_IFREG)
+#endif
+static inline int wf_strcasecmp(const char *a, const char *b) { return _stricmp(a, b); }
+static inline int wf_strncasecmp(const char *a, const char *b, size_t n) { return _strnicmp(a, b, n); }
+#define strcasecmp wf_strcasecmp
+#define strncasecmp wf_strncasecmp
+static inline struct tm *wf_localtime_r(const time_t *t, struct tm *out) { return localtime_s(out, t) ? NULL : out; }
+static inline struct tm *wf_gmtime_r(const time_t *t, struct tm *out) { return gmtime_s(out, t) ? NULL : out; }
+#define localtime_r wf_localtime_r
+#define gmtime_r wf_gmtime_r
+'@ | Set-Content "${sh}/wf_pre.h" -Encoding ascii
+    @'
+#pragma once
+#include <io.h>
+#include <process.h>
+#include <fcntl.h>
+#include <direct.h>
+#include <sys/stat.h>
+#include <wf_pre.h>
+#define close _close
+#define read _read
+#define write _write
+#define lseek _lseeki64
+#define unlink _unlink
+#define access _access
+#define getpid _getpid
+#define mkdir(p, m) _mkdir(p)
+'@ | Set-Content "${sh}/unistd.h" -Encoding ascii
+    @'
+#pragma once
+#include <winsock2.h>
+#include <windows.h>
+static inline int gettimeofday(struct timeval *tv, void *tz) {
+    FILETIME ft; ULARGE_INTEGER u;
+    GetSystemTimeAsFileTime(&ft);
+    u.LowPart = ft.dwLowDateTime; u.HighPart = ft.dwHighDateTime;
+    u.QuadPart -= 116444736000000000ULL;
+    tv->tv_sec = (long)(u.QuadPart / 10000000ULL);
+    tv->tv_usec = (long)((u.QuadPart % 10000000ULL) / 10);
+    (void)tz;
+    return 0;
+}
+'@ | Set-Content "${sh}/sys/time.h" -Encoding ascii
+    Set-Content "${sh}/sys/ioctl.h" -Value '#pragma once' -Encoding ascii
+    Set-Content "${sh}/strings.h" -Value "#pragma once`n#include <wf_pre.h>`n" -Encoding ascii
+    @'
+#pragma once
+#include_next <sys/types.h>
+#include <wf_pre.h>
+'@ | Set-Content "${sh}/sys/types.h" -Encoding ascii
+
+    & "${OPT}/llvm/bin/clang.exe" -O2 -fms-runtime-lib=static -I"$sh" -c "${sh}/once.c" -o "${sh}/once.obj"
+    if ($LASTEXITCODE) { die 'zvbi pthread_once shim compile failed' }
+    & "${OPT}/llvm/bin/llvm-lib.exe" "/out:${sh}/wf_zvbi_once.lib" "${sh}/once.obj"
+    if ($LASTEXITCODE) { die 'zvbi pthread_once shim lib failed' }
+
+    $shP = posix_path $sh
+    $cf = "$env:COMMON_CFLAGS -DWIN32_LEAN_AND_MEAN -D_WINSOCKAPI_ -DNOMINMAX -D_USE_MATH_DEFINES -include ${shP}/wf_pre.h -I${shP}"
+    $ldf = "-L${PREFIX}/lib -L${sh} -fuse-ld=lld -fms-runtime-lib=static"
+    $nr = 'AUTOCONF=: AUTOHEADER=: AUTOMAKE=: ACLOCAL=: LIBTOOLIZE=:'
+    at $s 'build-wf' @(
+        "--prefix=${PREFIX}", '--disable-dependency-tracking', '--disable-shared', '--enable-static',
+        '--without-doxygen', '--without-x', '--disable-dvb', '--disable-bktr', '--disable-nls', '--disable-proxy',
+        'ac_cv_lib_m_cos=yes', 'ac_cv_lib_pthread_pthread_create=yes',
+        "CFLAGS=$cf", "LDFLAGS=$ldf", 'LIBS=-lwf_zvbi_once -liconv -lws2_32'
+    ) -Autoreconf -makeCmd "make -C src -j$($script:INNER_JOBS) $nr" -installCmd "make -C src $nr install"
+
     Copy-LibAlias @('zvbi', 'libzvbi') 'zvbi.lib'
-    Write-Pc 'zvbi-0.2' 'Zapping VBI' '0.2.35' '-L${libdir} -lzvbi' '-I${includedir}'
+    $merge = @("${PREFIX}/lib/zvbi.lib", "${sh}/wf_zvbi_once.lib")
+    $inZip = Get-ChildItem "${PREFIX}/lib" -Filter '*zvbiinline*.lib' -File -ErrorAction Ignore | Select-Object -First 1
+    if ($inZip) { $merge += $inZip.FullName }
+    & "${OPT}/llvm/bin/llvm-lib.exe" $merge "/out:${PREFIX}/lib/zvbi.merged.lib"
+    if ($LASTEXITCODE) { die 'merging zvbi libs failed' }
+    Move-Item -Force "${PREFIX}/lib/zvbi.merged.lib" "${PREFIX}/lib/zvbi.lib"
+    if ($inZip) { Remove-Item -Force $inZip.FullName -ErrorAction Ignore }
+
+    $pubHdr = "${PREFIX}/include/libzvbi.h"
+    $h = [IO.File]::ReadAllText($pubHdr)
+    $h = [regex]::Replace($h, '(?m)^\s*#\s*include\s*<(pthread\.h|sys/types\.h|sys/time\.h)>\s*(?:/\*[^*]*\*/)?\r?\n', '')
+    $prelude = "#pragma once`n#include <windows.h>`n#include <BaseTsd.h>`n#include <stddef.h>`n#ifndef _SSIZE_T_DEFINED`n#define _SSIZE_T_DEFINED`ntypedef SSIZE_T ssize_t;`n#endif`n#define pthread_mutex_t CRITICAL_SECTION`n"
+    [IO.File]::WriteAllText($pubHdr, $prelude + $h, [Text.UTF8Encoding]::new($false))
+    Write-Pc 'zvbi-0.2' 'Zapping VBI' '0.2.46' '-L${libdir} -lzvbi -lws2_32 -liconv' '-I${includedir}'
+    Finish-Stage
 }
 
 function build_aribcaption {

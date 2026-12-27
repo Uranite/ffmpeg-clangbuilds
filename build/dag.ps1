@@ -51,7 +51,7 @@ function Get-Dag {
     & $add 'mp3lame' 'build_mp3lame' @('iconv') @('--enable-libmp3lame')
     & $add 'twolame' 'build_twolame' @() @('--enable-libtwolame')
     & $add 'fdk-aac' 'build_fdk_aac' @() @('--enable-libfdk-aac') 'nonfree'
-    # zvbi configure hard-requires posix pthreads (no opt-out)
+    & $add 'zvbi' 'build_zvbi' @('libpng', 'iconv') @('--enable-libzvbi')
     & $add 'opencore-amr' 'build_opencore_amr' @() @('--enable-libopencore-amrnb', '--enable-libopencore-amrwb')
     & $add 'openmpt' 'build_openmpt' @('zlib', 'ogg', 'vorbis') @('--enable-libopenmpt')
     & $add 'gme' 'build_gme' @() @('--enable-libgme')

@@ -92,17 +92,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Prepare workspace and source cache
+      - name: Prepare workspace
         shell: pwsh
         run: |
           git config --global core.longpaths true
-          New-Item -ItemType Directory -Force 'C:\wf\cache\dl' | Out-Null
           Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1 -ErrorAction SilentlyContinue
 
       - name: Cache downloaded tarballs
         uses: actions/cache@v6
         with:
-          path: C:/wf/cache/dl
+          path: cache/dl
           key: wf-src-${{ matrix.variant }}-${{ matrix.branch }}-v1-${{ hashFiles('build/deps.psd1', 'build/*.ps1') }}
           restore-keys: |
             wf-src-${{ matrix.variant }}-${{ matrix.branch }}-v1-
@@ -117,7 +116,7 @@ jobs:
       - name: Build FFmpeg natively (LLVM + MSVC CRT + Windows SDK, no MSYS2/MinGW/cross)
         shell: pwsh
         run: |
-          ./build/build.ps1 --variant '${{ matrix.variant }}' --branch '${{ matrix.branch }}' --root 'C:\wf' --pkg-format 7z
+          ./build/build.ps1 --variant '${{ matrix.variant }}' --branch '${{ matrix.branch }}' --pkg-format 7z
 
       - name: Upload build logs on failure
         if: failure()
@@ -125,8 +124,8 @@ jobs:
         with:
           name: logs-${{ matrix.variant }}-${{ steps.slug.outputs.name }}
           path: |
-            C:/wf/logs/*.log
-            C:/wf/src/ffmpeg/ffbuild/config.log
+            logs/*.log
+            src/ffmpeg/ffbuild/config.log
           if-no-files-found: ignore
 
       - name: Upload build artifacts
@@ -136,8 +135,8 @@ jobs:
           name: wf-artifact-${{ steps.slug.outputs.name }}
           overwrite: true
           path: |
-            C:/wf/artifacts/*.7z
-            C:/wf/artifacts/*.manifest.json
+            artifacts/*.7z
+            artifacts/*.manifest.json
           compression-level: 0
 
   release:

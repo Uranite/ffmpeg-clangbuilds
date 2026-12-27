@@ -52,7 +52,7 @@ jobs:
         shell: pwsh
         run: |
           git config --global core.longpaths true
-          ./build/build.ps1 --only svtav1 --deps-only --root 'C:\wf' --inner 8
+          ./build/build.ps1 --only svtav1 --deps-only --inner 8
 
       - name: Commit and push
         if: steps.update.outputs.changed == 'true'
