@@ -11,12 +11,12 @@ This project takes a third path: compiling natively on Windows with Clang agains
 
 ### 1. Compiler: LLVM from GitHub Releases
 
-`build/toolchain.ps1` downloads `clang+llvm-<ver>-x86_64-pc-windows-msvc.tar.zst` from `https://github.com/llvm/llvm-project/releases` and unpacks only the required binaries and LLVM runtime files into `<root>/opt/llvm`. Version detection automatically picks the newest release and falls back through recent tags if a point release omits `x86_64` Windows assets.
+`build/toolchain.ps1` downloads `clang+llvm-<ver>-x86_64-pc-windows-msvc.tar.zst` from `https://github.com/llvm/llvm-project/releases` and unpacks only the required binaries and LLVM runtime files into `<root>/opt/llvm`. Version detection automatically picks the newest release (including pre-releases) and falls back through recent releases if one omits `x86_64` Windows assets.
 
 Builds invoke **`clang`** and **`clang++`** (the GNU-compatible driver mode) exclusively:
 
 - They natively target `x86_64-pc-windows-msvc` (LLVM's default Windows triple).
-- They accept `-O3`, `-fms-runtime-lib=static`, `-fuse-ld=lld`, `-I...`, `-L...`, `-lfoo`, `-fPIC`, and `-D...`, matching the flag dialect expected by CMake's `Clang` compiler ID, Meson's `clang` backend, and FFmpeg's `configure`/`make`/`llvm-ar`/`lld-link` pipeline.
+- They accept `-O3`, `-fms-runtime-lib=static`, `-fuse-ld=lld`, `-I...`, `-L...`, `-lfoo`, and `-D...`, matching the flag dialect expected by CMake's `Clang` compiler ID, Meson's `clang` backend, and FFmpeg's `configure`/`make`/`llvm-ar`/`lld-link` pipeline.
 - `-fms-runtime-lib=static` (`/MT`) instructs the driver to select the static MSVC CRT (`libcmt.lib` / `libcpmt.lib` via `#pragma comment(lib, ...)` / `--dependent-lib=libcmt`), and `--target=x86_64-pc-windows-msvc` produces COFF objects with the MSVC ABI and symbol decoration (no leading underscore on x86_64, `__imp_` for imports).
 
 OpenSSL overrides `VC-WIN64A` via OpenSSL's `OPENSSL_LOCAL_CONFIG_DIR` target hook (a custom `CLANG-WIN64A` config in the source tree): `CC=clang`, `AR=llvm-lib`, `LD=lld-link`, `RC=llvm-rc`, `coutflag=-o `, `no-makedepend`, and `-fms-compatibility-version=19`, with `-E` replacing the template's hardcoded `/EP` for `.S` preprocessing. It builds `libcrypto.lib`/`libssl.lib` via `nmake build_libs` with `/MT` and lists `-luser32 -lz` in its `.pc` files. OpenH264 uses its `OS=mingw_nt` Makefile only for its GNU-style rule syntax (`-o`, `LLVM-lib` output via `AR_OPTS='/out:$@'`, `LIBPREFIX=` and `LIBSUFFIX=lib`), compiled by `CC=clang CXX=clang++ AR=llvm-lib` with `-fms-runtime-lib=static -fno-stack-protector`, producing MSVC COFF `/MT` objects with zero MinGW symbols.
@@ -174,7 +174,17 @@ Before packaging, builds run two checks:
 | Schedule (weekly on Sundays at 04:37 UTC) | `gpl` on FFmpeg `master` |
 | Manual (`workflow_dispatch`) | Any variant (`gpl`, `gpl-shared`, `lgpl`, `lgpl-shared`, `nonfree`, `nonfree-shared`), branch/tag (`master`, `release/9.1`, `n9.1`, etc.), with a `release` toggle (default on, publishes only when `branch` is `master` to `autobuild-...-manual` and never touches floating `latest`), plus `enable`/`disable` library lists |
 
+Before compiling, `build.yml` checks for a `llvm-pgo-latest` release in this repository and passes it to `build.ps1 --llvm <dir>` if available, falling back to the official LLVM release otherwise.
+
 After verification and smoke tests pass, `package_ffmpeg` writes a `.7z` archive, a `*.manifest.json` (pinned commits of all dependencies, FFmpeg commit, and Clang version), and `checksums.sha256` into `<root>/artifacts/` (`.build/artifacts/` by default). It creates the `.7z` using the standalone `7zr.exe` downloaded from `7-zip.org` into `<root>/opt/tools-bin/` so packaging never depends on system packages. Every successful run uploads workflow artifacts. Scheduled runs publish to a dated `autobuild-*` release and update the floating `latest` release. Manual runs publish to `autobuild-*-manual` only when `branch` is `master` (other branches produce workflow artifacts only), without touching `latest`.
+
+### PGO LLVM Toolchain (`.github/workflows/build-llvm-pgo.yml`)
+
+Checks weekly (Mondays at 03:23 UTC) for a new LLVM release (including pre-releases) and rebuilds only when the version differs from the `llvm-pgo-latest` manifest (or when manually dispatched with `force=true`). Rebuilds run an IR PGO pipeline via `build/build-llvm-pgo.ps1` (targeting `Native`/`X86`, linked against MSVC `/MT` with `CLANG_DEFAULT_LINKER=lld` and portable generic x86-64 `zlib`/`zstd`):
+
+1. Reuses stage-0 `clang` directly when it already matches the target LLVM version, or bootstraps a stage-1 `clang` + `lld` from source (`-FullBootstrap` forces stage 1).
+2. Builds an IR-instrumented (`-DLLVM_BUILD_INSTRUMENTED=IR`) `clang` + `lld` toolchain and trains it on an isolated native FFmpeg + core codecs/libraries build (`-TrainOnly`, 27 dependencies plus full FFmpeg LTO) using an `%8m` profile merge pool, then merges `.profraw` files with `llvm-profdata merge --sparse --input-files`.
+3. Rebuilds LLVM with `-DLLVM_PROFDATA_FILE`, smoke-tests the resulting compiler, cleans up intermediate stages incrementally to keep disk usage low, and publishes `llvm-pgo-<version>` and floating `llvm-pgo-latest`.
 
 ### SVT-AV1-Tritium Auto-Updater
 

@@ -26,17 +26,17 @@ Builds include roughly 90 Windows-compatible libraries, notably:
 - **Hardware Acceleration:** NVENC / NVDEC / CUVID, Intel QSV (`libvpl`), AMD AMF, Vulkan (`libplacebo`, `shaderc`), D3D11, OpenCL
 - **Audio, Subtitles & Media:** Opus, Vorbis, LAME, libass (with DirectWrite), libjxl, libwebp, libbluray, DVD support, Schannel/OpenSSL, SRT, SDL2 (`ffplay`), AviSynth and VapourSynth headers
 
-See `build/deps.psd1` for the complete list of pinned dependencies, and `patches/` for applied patches.
+See [`build/deps.psd1`](build/deps.psd1) for the complete list of pinned dependencies, and [`patches/`](patches/) for applied patches.
 
 ## Building Locally
 
 **Requirements:** Windows 10/11 x64. PowerShell 7.4+ and Git for Windows are auto-installed if missing. Visual Studio is not needed; compilers and libraries are downloaded locally into `.build/`.
 
 ```powershell
-./build/build.ps1 --variant gpl --branch master
+powershell -ExecutionPolicy Bypass -File ./build/build.ps1 --variant gpl --branch master
 ```
 
-Archives (`.7z`, plus `*.manifest.json` and `checksums.sha256`) are written to `.build/artifacts/`.
+If PowerShell 7 is already installed and script execution is enabled, you can run `./build/build.ps1` directly. Archives (`.7z`, plus `*.manifest.json` and `checksums.sha256`) are written to `.build/artifacts/`.
 
 ### Common Options
 
@@ -63,14 +63,9 @@ The build uses LLVM's `clang`, `lld-link`, and binutils with a minimal isolated 
 
 ## Building LLVM with PGO
 
-`.github/workflows/build-llvm-pgo.yml` builds a PGO-optimized LLVM release with IR profile-guided optimization against the MSVC static CRT (`/MT`).
+`.github/workflows/build-llvm-pgo.yml` builds an IR profile-guided optimized LLVM toolchain (`clang` + `lld`, linked against MSVC `/MT`) via [`build/build-llvm-pgo.ps1`](build/build-llvm-pgo.ps1) whenever a new LLVM release is published, and publishes it under `llvm-pgo-<version>` and `llvm-pgo-latest`.
 
-It checks weekly (Mondays at 03:23 UTC) for a new LLVM release and rebuilds only when LLVM is updated. Rebuilds run an IR PGO pipeline via `build/build-llvm-pgo.ps1`:
-1. Uses stage-0 `clang` directly when it already matches the target LLVM version (or bootstraps a stage-1 `clang` + `lld` from source if needed).
-2. Builds an instrumented (`-fprofile-generate`) `clang` + `lld`, then trains it on a native FFmpeg + core codecs/libraries build in an isolated training root to collect `.profraw` profiles, merged with `llvm-profdata`.
-3. Rebuilds LLVM with `LLVM_PROFDATA_FILE` pointing to that merged profile and packages the result as `.7z`.
-
-To force an immediate rebuild or manual publish, trigger **Build PGO LLVM Toolchain** from the Actions tab (`force` to rebuild without waiting for a change). Published releases are tagged `llvm-pgo-<version>` with a floating `llvm-pgo-latest` release. The FFmpeg build workflow automatically uses `llvm-pgo-latest` when available (falling back to official LLVM otherwise); to use it locally, extract the archive and pass `--llvm <extracted-folder>` to `build.ps1`.
+The FFmpeg build workflow automatically downloads and uses `llvm-pgo-latest` when available (falling back to official LLVM otherwise). To use a PGO toolchain locally, extract its archive and pass `--llvm <extracted-folder>` to `build.ps1`. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#pgo-llvm-toolchain-githubworkflowsbuild-llvm-pgoyml) for pipeline details.
 
 ## Acknowledgments
 
