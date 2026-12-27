@@ -80,4 +80,4 @@ To force an immediate rebuild or manual publish, trigger **Build PGO LLVM Toolch
 
 ## License
 
-The build scripts in this repository are MIT licensed (see `LICENSE`). Compiled binaries are subject to the licenses of FFmpeg and their linked libraries (`gpl`, `lgpl`, or `nonfree` depending on the variant).
+The build scripts in this repository are MIT licensed (see [LICENSE](LICENSE)). Compiled binaries are subject to the licenses of FFmpeg and their linked libraries (`gpl`, `lgpl`, or `nonfree` depending on the variant).
