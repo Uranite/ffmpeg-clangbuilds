@@ -75,7 +75,7 @@ function build_zimg {
 
 function build_zmq {
     enter_src 'zmq'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-fl" @('-DBUILD_SHARED=OFF', '-DBUILD_STATIC=ON', '-DBUILD_TESTS=OFF', '-DENABLE_INTRINSICS=ON', '-DENABLE_DRAFTS=OFF', '-DWITH_TLS=OFF', '-DWITH_DOCS=OFF', '-DENABLE_CPACK=OFF', '-DENABLE_NO_EXPORT=ON', '-DCMAKE_CXX_STANDARD=17', "-DCMAKE_CXX_FLAGS=${env:COMMON_CFLAGS} -std=c++17 -Wno-c++14-extensions")
+    cm_fresh $s "${s}/build-fl" @('-DBUILD_SHARED=OFF', '-DBUILD_STATIC=ON', '-DBUILD_TESTS=OFF', '-DENABLE_INTRINSICS=ON', '-DENABLE_DRAFTS=OFF', '-DWITH_TLS=OFF', '-DWITH_DOCS=OFF', '-DENABLE_CPACK=OFF', '-DENABLE_NO_EXPORT=ON')
     Copy-LibAlias @('libzmq', 'zmq') 'libzmq.lib'
     Copy-LibAlias @('libzmq', 'zmq') 'zmq.lib'
     Write-Pc 'libzmq' 'ZeroMQ messaging library' '4.3.5' '-L${libdir} -lzmq -lws2_32 -liphlpapi -ladvapi32 -lstdc++' '-I${includedir} -DZMQ_NO_EXPORT -DZMQ_STATIC'
