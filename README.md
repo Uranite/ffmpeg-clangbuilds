@@ -18,8 +18,6 @@ Automated builds run daily on GitHub Actions and publish to GitHub Releases.
 
 Daily GitHub Releases build FFmpeg `master` only and publish the `gpl` variant. Other variants (`gpl-shared`, `lgpl`, `lgpl-shared`, `nonfree`, `nonfree-shared`) can be built via **Run workflow** in the Actions tab. Each release includes `.7z` archives, `checksums.sha256`, and a `*.manifest.json` recording the exact FFmpeg, dependency, and Clang versions used.
 
-In `*-shared` builds, third-party libraries remain statically linked into the FFmpeg DLLs.
-
 ## Included Libraries
 
 Builds include roughly 90 Windows-compatible libraries, notably:
