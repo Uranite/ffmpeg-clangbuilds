@@ -99,7 +99,7 @@ function ensure_git_tree($dir, $url, $ref, [hashtable]$meta = @{}) {
             if ($LASTEXITCODE) { throw "git sparse checkout failed in ${dir}: $ref" }
             return $resolved
         }
-        if (!$haveCommit) {
+        if (!$haveCommit -or ($script:UPDATE -and $ref -notmatch '^[0-9a-f]{40}$')) {
             git -C $dir -c http.lowSpeedLimit=1024 -c http.lowSpeedTime=60 fetch --depth 1 --no-tags origin $ref 2>&1 | Out-Null
             if ($LASTEXITCODE -and $url -match 'github\.com' -and !$meta['Submodules']) { return (enter_codeload_tree $dir $url $ref) }
             if ($LASTEXITCODE) { git -C $dir fetch --no-tags origin $ref 2>&1 | Out-Null }
@@ -317,11 +317,15 @@ function ms($src, $bld, [string[]]$opts, [string[]]$extraTargets = @()) {
     # frozen meson python ignores PYTHONPATH; point meson at staged python
     $nf = "${ROOT}/.meson-native-${PID}.ini"
     [IO.File]::WriteAllText($nf, "[binaries]`npython = '$($OPT.Replace('\', '/'))/python/python.exe'`n", [Text.UTF8Encoding]::new($false))
-    & meson setup $bld $src --native-file $nf @common @opts *> (Join-Path $LOGS "meson_${PID}_$(Split-Path $src -Leaf).log")
-    if ($LASTEXITCODE) { Get-Content (Join-Path $LOGS "meson_${PID}_$(Split-Path $src -Leaf).log") -Tail 60 | Out-Host; die "meson setup failed in $src" }
-    $tg = @('install') + $extraTargets
-    & "${OPT}/ninja/ninja.exe" -C $bld -j $script:INNER_JOBS @tg
-    if ($LASTEXITCODE) { die "ninja install failed in $bld" }
+    try {
+        & meson setup $bld $src --native-file $nf @common @opts *> (Join-Path $LOGS "meson_${PID}_$(Split-Path $src -Leaf).log")
+        if ($LASTEXITCODE) { Get-Content (Join-Path $LOGS "meson_${PID}_$(Split-Path $src -Leaf).log") -Tail 60 | Out-Host; die "meson setup failed in $src" }
+        $tg = @('install') + $extraTargets
+        & "${OPT}/ninja/ninja.exe" -C $bld -j $script:INNER_JOBS @tg
+        if ($LASTEXITCODE) { die "ninja install failed in $bld" }
+    } finally {
+        Remove-Item -Force -ErrorAction Ignore $nf
+    }
 }
 
 function at($src, [string]$bdir, [string[]]$conf, [switch]$Autoreconf, [string]$preCmd = '', [string]$makeCmd = '', [string]$installCmd = 'make install', [string]$cfgRel = 'configure', [switch]$NoBuildFlag) {
@@ -414,14 +418,14 @@ function Sync-LibNames {
         if ($f.Name -like '*.dll.a') { continue }
         $short = $f.Name.Substring(3, $f.Name.Length - 5)
         $dst = "${PREFIX}/lib/${short}.lib"
-        if (!(Test-Path $dst)) { Copy-Item $f.FullName $dst -Force }
+        if (!(Test-Path $dst) -or $f.LastWriteTimeUtc -gt (Get-Item $dst).LastWriteTimeUtc) { Copy-Item $f.FullName $dst -Force }
     }
     # map libfoo.lib -> foo.lib as well
     foreach ($f in Get-ChildItem "${PREFIX}/lib" -Filter 'lib*.lib' -File -ErrorAction Ignore) {
         $base = $f.BaseName.Substring(3)
         if ($base -in 'cmt', 'cpmt', 'concrt', 'vcruntime', 'oldnames') { continue }
         $dst = "${PREFIX}/lib/${base}.lib"
-        if (!(Test-Path $dst)) { Copy-Item $f.FullName $dst -Force }
+        if (!(Test-Path $dst) -or $f.LastWriteTimeUtc -gt (Get-Item $dst).LastWriteTimeUtc) { Copy-Item $f.FullName $dst -Force }
     }
     Get-ChildItem "${PREFIX}/lib" -Filter '*.dll.a' -File -ErrorAction Ignore | Remove-Item -Force
 }
@@ -455,7 +459,7 @@ function Finish-Stage {
     Get-ChildItem "${PREFIX}/lib" -Filter '*.la' -Recurse -File -ErrorAction Ignore | Remove-Item -Force -ErrorAction Ignore
     Sync-LibNames
     if (Test-Path "${PREFIX}/bin") {
-        Get-ChildItem "${PREFIX}/bin" -Include '*.exe', '*.dll', '*.pdb' -File -ErrorAction Ignore | Remove-Item -Force -ErrorAction Ignore
+        Get-ChildItem "${PREFIX}/bin" -File -ErrorAction Ignore | Where-Object Extension -in '.exe', '.dll', '.pdb' | Remove-Item -Force -ErrorAction Ignore
     }
     foreach ($d in 'etc', 'var', 'share/man', 'share/doc', 'share/info', 'share/locale') {
         Remove-Item -Recurse -Force -ErrorAction Ignore "${PREFIX}/${d}"

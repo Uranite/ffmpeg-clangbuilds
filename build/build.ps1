@@ -429,7 +429,8 @@ make install
 "@
     shrn $cfgScript
 
-    $peFiles = @("${STAGE}/bin/ffmpeg.exe") + @(Get-ChildItem "${STAGE}/bin/*.dll" -File -ErrorAction Ignore | ForEach-Object { $_.FullName })
+    $peFiles = @(Get-ChildItem "${STAGE}/bin" -File -ErrorAction Ignore | Where-Object Extension -in '.exe', '.dll' | ForEach-Object { $_.FullName })
+    if ($peFiles.Count -eq 0) { throw "no binaries found in ${STAGE}/bin" }
     $imports = @($peFiles | ForEach-Object {
         & "$LLVM_DIR/bin/llvm-readobj.exe" --coff-imports $_ | Select-String 'Name:' | ForEach-Object { ($_ -split 'Name:')[1].Trim() }
     } | Sort-Object -Unique)
@@ -573,6 +574,8 @@ function main {
     }
     if ($script:OPTS.ffmpegOnly) {
         get_git_usr | Out-Null
+        setup_env
+        setup_msys
         setup_env
         Finish-PrefixAll
         build_ffmpeg
