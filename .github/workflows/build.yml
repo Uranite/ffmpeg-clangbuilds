@@ -3,7 +3,6 @@ name: Build FFmpeg (Native Windows LLVM)
 on:
   push:
     branches: [master, main]
-    tags: ['v*', 'release-*']
     paths-ignore:
       - '**.md'
       - 'docs/**'
@@ -152,7 +151,7 @@ jobs:
 
   release:
     name: Publish GitHub release
-    if: ${{ !cancelled() && needs.build.result == 'success' && (github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && (inputs.release == true || inputs.release == 'true'))) }}
+    if: ${{ !cancelled() && needs.build.result == 'success' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.release == true || inputs.release == 'true') && inputs.variant != 'nonfree' && inputs.variant != 'nonfree-shared')) }}
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -210,6 +209,9 @@ jobs:
           DATE="$(date -u +'%Y-%m-%d %H:%M UTC')"
           if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             TAG="${GITHUB_REF#refs/tags/}"
+          elif [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.branch }}" != "master" ]]; then
+            SAFE_B="$(echo "${{ inputs.branch }}" | tr '/' '-')"
+            TAG="manual-${SAFE_B}-$(date -u +'%Y-%m-%d-%H%M')"
           else
             TAG="autobuild-$(date -u +'%Y-%m-%d-%H%M')"
           fi
@@ -217,16 +219,13 @@ jobs:
           gh release create "$TAG" --target "${GITHUB_SHA}" --title "FFmpeg native Windows build $DATE ($TAG)" --notes-file ../notes.md *.7z checksums.sha256 *.manifest.json
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
 
-      - name: Update floating latest release
+      - name: Update floating latest release (scheduled full builds only)
+        if: ${{ github.event_name == 'schedule' }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
-            echo "Tag release built; leaving floating 'latest' tag untouched."
-            exit 0
-          fi
           cd artifacts
           gh release delete --cleanup-tag --yes latest || true
           for i in 1 2 3 4 5 6; do
