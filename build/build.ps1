@@ -1,4 +1,4 @@
-# child jobs pass specs via FFMPEG_CLANG_JOB to avoid pwsh -file colon mangling
+# child jobs pass specs via FFMPEG_CLANGBUILD_JOB to avoid pwsh -file colon mangling
 $ARGV = @($args | ForEach-Object { $_ })
 $job = ''
 $script:JobSpec = $null
@@ -12,14 +12,14 @@ $script:PERL_EXE = $null
 $script:INNER_JOBS = 2
 $script:SRC_DIR = ''
 if ($ARGV.Count -ge 2 -and $ARGV[0] -ceq '-job') { $job = $ARGV[1] }
-if ($env:FFMPEG_CLANG_JOB) {
-    $script:JobSpec = $env:FFMPEG_CLANG_JOB | ConvertFrom-Json
+if ($env:FFMPEG_CLANGBUILD_JOB) {
+    $script:JobSpec = $env:FFMPEG_CLANGBUILD_JOB | ConvertFrom-Json
     $job = $script:JobSpec.fn
 }
 
 if ($PSVersionTable.PSVersion -lt [version]'7.4') {
     if ($PSVersionTable.PSEdition -eq 'Core') {
-        Write-Host 'ffmpeg-clang requires PowerShell 7.4+.'
+        Write-Host 'ffmpeg-clangbuild requires PowerShell 7.4+.'
         exit 1
     }
     if (!(Get-Command pwsh -ErrorAction Ignore)) {
@@ -212,13 +212,13 @@ $JOB_TASK = @{}
 function bg_dep($task) {
     $fn = $DAG[$task].Fn
     $spec = @{ fn = $fn; task = $task; opts = $script:CHILD_OPTS } | ConvertTo-Json -Compress
-    $env:FFMPEG_CLANG_JOB = $spec
+    $env:FFMPEG_CLANGBUILD_JOB = $spec
     $pwshExe = Join-Path $PSHOME 'pwsh.exe'
     if (!(Test-Path $pwshExe)) { $pwshExe = (Get-Process -Id $PID).Path }
     try {
         $p = Start-Process -FilePath $pwshExe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"") -NoNewWindow -PassThru
     } finally {
-        Remove-Item Env:FFMPEG_CLANG_JOB -ErrorAction Ignore
+        Remove-Item Env:FFMPEG_CLANGBUILD_JOB -ErrorAction Ignore
     }
     $null = $p.Handle
     $script:JOBS += $p
@@ -480,7 +480,7 @@ function package_ffmpeg {
     $branch = $script:OPTS.branch
     $safeBranch = ($branch -replace '[^A-Za-z0-9_.-]', '-')
     $variant = $script:OPTS.variant
-    $buildName = "ffmpeg-clang-${safeBranch}-win64-${variant}"
+    $buildName = "ffmpeg-clangbuild-${safeBranch}-win64-${variant}"
     $pkgRoot = "${ROOT}/pkgroot/${buildName}"
     Remove-Item -Recurse -Force -ErrorAction Ignore "${ROOT}/pkgroot"
     New-Item -ItemType Directory -Force "${pkgRoot}/bin", "${pkgRoot}/doc", "${pkgRoot}/presets" | Out-Null

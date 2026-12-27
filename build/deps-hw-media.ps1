@@ -226,7 +226,7 @@ function build_amf {
 
 function build_avisynth {
     enter_src 'avisynth'; $s = $script:SRC_DIR
-    git -C $s -c user.name=ffmpeg-clang -c user.email=ffmpeg-clang@localhost tag -f -a ffbuild -m FFbuild
+    git -C $s -c user.name=ffmpeg-clangbuild -c user.email=ffmpeg-clangbuild@localhost tag -f -a ffbuild -m FFbuild
     cm -S $s -B "${s}/build-fl" @('-DHEADERS_ONLY=ON')
     & "${OPT}/cmake/bin/cmake.exe" --build "${s}/build-fl" --target VersionGen --parallel $script:INNER_JOBS
     if ($LASTEXITCODE) { die 'AviSynth VersionGen failed' }

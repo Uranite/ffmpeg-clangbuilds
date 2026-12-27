@@ -40,7 +40,7 @@ foreach ($exe in Get-ChildItem $binDir -Filter '*.exe') {
 & $ffmpeg -hide_banner -version | Select-Object -First 4
 & $ffmpeg -hide_banner -encoders 2>&1 | Select-String '264|265|av1|aac|opus|mp3|vp9' | ForEach-Object { $_.Line }
 
-$tmp = Join-Path $env:TEMP "ffmpeg-clang-verify-$PID"
+$tmp = Join-Path $env:TEMP "ffmpeg-clangbuild-verify-$PID"
 New-Item -ItemType Directory -Force $tmp | Out-Null
 try {
     $encList = & $ffmpeg -hide_banner -encoders 2>&1 | Out-String
