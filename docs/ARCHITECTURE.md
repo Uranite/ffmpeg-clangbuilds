@@ -128,7 +128,7 @@ The PowerShell driver uses:
 | `--ffmpeg-only` | Skip building dependencies and build FFmpeg against libraries already in `<root>/prefix` |
 | `--keep-going` | Keep building other libraries when one fails (skipping only those that depend on it), reporting all failures at the end |
 | `--sys-msvc` | Use a local Visual Studio + Windows SDK installation instead of unpacking Microsoft packages |
-| `--pkg-format 7z\|zip` | Archive format written to `artifacts/` (default: `7z`) |
+| `--llvm <dir>` | Use a custom LLVM toolchain directory (e.g. a PGO build) instead of `<root>/opt/llvm` |
 | `--update` | Re-fetch newer toolchains and refresh git trees |
 
 ## Dependencies, Exclusions & Patches
@@ -177,7 +177,7 @@ Before packaging, builds run two checks:
 | Schedule (daily at 04:37 UTC) | `gpl`, `gpl-shared`, `lgpl`, `lgpl-shared` on FFmpeg `master` |
 | Manual (`workflow_dispatch`) | Any variant (`gpl`, `gpl-shared`, `lgpl`, `lgpl-shared`, `nonfree`, `nonfree-shared`), branch/tag (`master`, `release/9.1`, `n9.1`, etc.), with a `release` toggle (default on, publishes only when `branch` is `master` to `autobuild-...-manual` and never touches floating `latest`), plus `enable`/`disable` library lists |
 
-After verification and smoke tests pass, `package_ffmpeg` writes a `.7z` archive (using `7z.exe` with `-mx9 -m0=LZMA2`, falling back to Windows 10/11's built-in `System32\tar.exe --format=7zip` if `7z.exe` is unavailable), a `*.manifest.json` (pinned commits of all ~90 dependencies, FFmpeg commit, and Clang version), and `checksums.sha256` into `artifacts/`. Every successful run uploads workflow artifacts. Scheduled runs publish to a dated `autobuild-*` release and update the floating `latest` release. Manual runs publish to `autobuild-*-manual` only when `branch` is `master` (other branches produce workflow artifacts only), without touching `latest`.
+After verification and smoke tests pass, `package_ffmpeg` always writes a `.7z` archive (using `7z.exe` if found on PATH or in `C:\Program Files\7-Zip`, and downloading the official standalone `7zr.exe` from `7-zip.org` into `<root>/opt/tools-bin` if 7-Zip is not installed), a `*.manifest.json` (pinned commits of all dependencies, FFmpeg commit, and Clang version), and `checksums.sha256` into `artifacts/`. Every successful run uploads workflow artifacts. Scheduled runs publish to a dated `autobuild-*` release and update the floating `latest` release. Manual runs publish to `autobuild-*-manual` only when `branch` is `master` (other branches produce workflow artifacts only), without touching `latest`.
 
 ### SVT-AV1-Tritium Auto-Updater
 

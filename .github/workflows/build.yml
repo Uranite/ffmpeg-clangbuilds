@@ -123,7 +123,7 @@ jobs:
           $extra = @()
           if ('${{ inputs.enable }}') { $extra += @('--enable', '${{ inputs.enable }}') }
           if ('${{ inputs.disable }}') { $extra += @('--disable', '${{ inputs.disable }}') }
-          ./build/build.ps1 --variant '${{ matrix.variant }}' --branch '${{ matrix.branch }}' --pkg-format 7z @extra
+          ./build/build.ps1 --variant '${{ matrix.variant }}' --branch '${{ matrix.branch }}' @extra
 
       - name: Upload build logs on failure
         if: failure()

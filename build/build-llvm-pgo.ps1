@@ -310,16 +310,23 @@ if (!$SkipPackage) {
     $artDir = "${Root}/artifacts"
     New-Item -ItemType Directory -Force $artDir | Out-Null
     $manifest | ConvertTo-Json -Depth 3 | Set-Content "${artDir}/${pkgName}.manifest.json" -Encoding utf8
-    $sevenZip = (Get-Command 7z -CommandType Application -ErrorAction SilentlyContinue).Source
-    if ($sevenZip) {
-        & $sevenZip a -mx7 -m0=LZMA2 -mmt=on "${artDir}/${pkgName}.7z" $pkgDir | Out-Host
-        if ($LASTEXITCODE) { throw "7z packaging failed" }
-    } else {
-        & "$env:SystemRoot/System32/tar.exe" --format=7zip -cf "${artDir}/${pkgName}.7z" -C "${WorkDir}/pkg" $pkgName
-        if ($LASTEXITCODE) { throw "tar 7zip packaging failed" }
+    $sevenZip = $null
+    foreach ($d in (@($env:PATH) + ([Environment]::GetEnvironmentVariable('PATH', 'Machine') -split ';')) | Where-Object { $_ }) {
+        if (Test-Path (Join-Path $d '7z.exe')) { $sevenZip = Join-Path $d '7z.exe'; break }
     }
-    Compress-Archive -Path $pkgDir -DestinationPath "${artDir}/${pkgName}.zip" -CompressionLevel Optimal -Force
-    $sums = @(Get-FileHash "${artDir}/${pkgName}.7z", "${artDir}/${pkgName}.zip" -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLowerInvariant())  $(Split-Path -Leaf $_.Path)" })
+    if (!$sevenZip) { $sevenZip = "${OPT}/tools-bin/7zr.exe" }
+    if (!(Test-Path $sevenZip)) {
+        New-Item -ItemType Directory -Force "${OPT}/tools-bin" | Out-Null
+        & curl.exe -fsSL https://www.7-zip.org/a/7zr.exe -o $sevenZip
+        if ($LASTEXITCODE) { throw "failed to download 7zr.exe" }
+    }
+    Push-Location "${WorkDir}/pkg"
+    try {
+        & $sevenZip a -mx7 -m0=LZMA2 -mmt=on "${artDir}/${pkgName}.7z" $pkgName | Out-Host
+        if ($LASTEXITCODE) { & $sevenZip a -mx7 -m0=LZMA2 "${artDir}/${pkgName}.7z" $pkgName | Out-Host }
+        if ($LASTEXITCODE -or !(Test-Path "${artDir}/${pkgName}.7z")) { throw "7z archive creation failed" }
+    } finally { Pop-Location }
+    $sums = @(Get-FileHash "${artDir}/${pkgName}.7z" -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLowerInvariant())  $(Split-Path -Leaf $_.Path)" })
     $sums | Set-Content "${artDir}/llvm-pgo-checksums.sha256" -Encoding ascii
     log "Packaged LLVM PGO toolchain into $artDir"
 }

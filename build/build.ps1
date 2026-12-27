@@ -92,7 +92,6 @@ function opts {
         ffmpegOnly = $false
         sysMsvc   = $false
         keepGoing = $false
-        pkgFormat = '7z'
         llvm      = ''
         toolchainOnly = $false
     }
@@ -123,7 +122,7 @@ function opts {
             continue
         }
         if ($null -eq $val -or $val -eq '') {
-            if ($i + 1 -lt $ARGV.Count -and $name -in 'jobs', 'inner', 'variant', 'branch', 'repo', 'root', 'only', 'skip', 'enable', 'disable', 'task', 'pkg-format', 'llvm') {
+            if ($i + 1 -lt $ARGV.Count -and $name -in 'jobs', 'inner', 'variant', 'branch', 'repo', 'root', 'only', 'skip', 'enable', 'disable', 'task', 'llvm') {
                 $val = [string]$ARGV[++$i]
                 if ($name -in 'only', 'skip', 'enable', 'disable') {
                     while ($i + 1 -lt $ARGV.Count -and !([string]$ARGV[$i + 1]).StartsWith('-')) {
@@ -146,7 +145,6 @@ function opts {
             'task' { 'task' }
             'jobs' { 'jobs' }
             'inner' { 'inner' }
-            'pkg-format' { 'pkgFormat' }
             'llvm' { 'llvm' }
             default { throw "unknown option: --$name" }
         }
@@ -477,6 +475,21 @@ function Smoke-Test-Ffmpeg($binDir) {
     loginf g 'Smoke tests passed (decode/encode roundtrips verified)'
 }
 
+function get_7z_exe {
+    $pathDirs = (@($env:PATH) + @([Environment]::GetEnvironmentVariable('PATH', 'User'), [Environment]::GetEnvironmentVariable('PATH', 'Machine')) -split ';' | Where-Object { $_ })
+    foreach ($d in $pathDirs) {
+        $cand = Join-Path $d '7z.exe'
+        if (Test-Path $cand -ErrorAction Ignore) { return $cand }
+    }
+    if (Test-Path 'C:\Program Files\7-Zip\7z.exe') { return 'C:\Program Files\7-Zip\7z.exe' }
+    $dest = "${OPT}/tools-bin/7zr.exe"
+    if (!(Test-Path $dest)) {
+        New-Item -ItemType Directory -Force "${OPT}/tools-bin" | Out-Null
+        fetch_file 'https://www.7-zip.org/a/7zr.exe' $dest
+    }
+    return $dest
+}
+
 function package_ffmpeg {
     $branch = $script:OPTS.branch
     $safeBranch = ($branch -replace '[^A-Za-z0-9_.-]', '-')
@@ -511,43 +524,20 @@ function package_ffmpeg {
     $outDir = "${ROOT}/artifacts"
     New-Item -ItemType Directory -Force $outDir | Out-Null
     $outFile = "${outDir}/${buildName}.7z"
-    $zipOut = "${outDir}/${buildName}.zip"
-    Remove-Item -Force -ErrorAction Ignore $outFile, $zipOut
+    Remove-Item -Force -ErrorAction Ignore $outFile, "${outDir}/${buildName}.zip"
 
-    $format = $script:OPTS.pkgFormat
-    if ($format -eq '7z') {
-        $pathDirs = (@($env:PATH) + @([Environment]::GetEnvironmentVariable('PATH', 'User'), [Environment]::GetEnvironmentVariable('PATH', 'Machine')) -split ';' | Where-Object { $_ })
-        $sevenZip = $null
-        foreach ($d in $pathDirs) {
-            $cand = Join-Path $d '7z.exe'
-            if (Test-Path $cand -ErrorAction Ignore) { $sevenZip = $cand; break }
+    $sevenZip = get_7z_exe
+    Push-Location "${ROOT}/pkgroot"
+    try {
+        & $sevenZip a -mx9 -m0=LZMA2 -mmt=on "$outFile" $buildName | Out-Host
+        if ($LASTEXITCODE) {
+            # 7zr standalone supports LZMA2 with default threads (no -mmt on older 7zr builds)
+            & $sevenZip a -mx9 -m0=LZMA2 "$outFile" $buildName | Out-Host
         }
-        if (!$sevenZip -and (Test-Path 'C:\Program Files\7-Zip\7z.exe')) { $sevenZip = 'C:\Program Files\7-Zip\7z.exe' }
+        if ($LASTEXITCODE -or !(Test-Path $outFile)) { throw "7z archive creation failed ($LASTEXITCODE)" }
+    } finally { Pop-Location }
 
-        if ($sevenZip) {
-            Push-Location "${ROOT}/pkgroot"
-            try {
-                & $sevenZip a -mx9 -m0=LZMA2 -mmt=on "$outFile" $buildName | Out-Host
-                if ($LASTEXITCODE) { $format = '' }
-            } finally { Pop-Location }
-        } else {
-            # Windows 10/11 built-in bsdtar supports 7zip archive creation
-            & "$env:SystemRoot\System32\tar.exe" --format=7zip -cf "$outFile" -C "${ROOT}/pkgroot" $buildName 2>&1 | Out-Host
-            if ($LASTEXITCODE) { $format = '' }
-        }
-        if (!$format -or !(Test-Path $outFile)) {
-            $format = 'zip'
-        }
-    }
-
-    if ($format -ne '7z') {
-        Push-Location "${ROOT}/pkgroot"
-        try {
-            Compress-Archive -Path $buildName -DestinationPath $zipOut -CompressionLevel Optimal -Force
-        } finally { Pop-Location }
-    }
-
-    $outFiles = @($outFile, $zipOut) | Where-Object { Test-Path $_ }
+    $outFiles = @($outFile)
     $depMap = [ordered]@{}
     $sel = Select-DagTasks $DAG $script:OPTS $script:VARIANT_INFO $script:FFVER
     foreach ($t in ($sel.Keys | Sort-Object)) {

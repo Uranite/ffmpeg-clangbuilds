@@ -122,7 +122,6 @@ jobs:
           overwrite: true
           path: |
             artifacts/llvm-pgo-*.7z
-            artifacts/llvm-pgo-*.zip
             artifacts/llvm-pgo-checksums.sha256
             artifacts/llvm-pgo-*.manifest.json
           compression-level: 0

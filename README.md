@@ -53,7 +53,6 @@ Archives (`.7z` by default, plus `*.manifest.json` and `checksums.sha256`) are w
 | `--enable a,b` / `--disable a,b` | Enable opt-in libraries or turn off specific libraries (and anything depending on them) |
 | `--deps-only` / `--ffmpeg-only` | Build only dependencies, or build FFmpeg against an existing prefix |
 | `--clean` | Remove previous build state and staged outputs before starting |
-| `--pkg-format 7z\|zip` | Archive format in `artifacts/` (default: `7z`) |
 
 Example: build a small subset of dependencies into `prefix/` inside the repository:
 
@@ -72,7 +71,7 @@ The build uses LLVM's `clang`, `lld-link`, and binutils with a minimal isolated 
 It checks daily for a new latest LLVM release (or a change in dependency pins/build scripts) and only rebuilds when either changes. Rebuilds run a 3-stage native PGO pipeline via `build/build-llvm-pgo.ps1` (using the same staged stage-0 compiler, MSVC CRT, and Windows SDK packages as the main builds):
 1. Builds a release `clang` + `lld` from LLVM source.
 2. Builds an instrumented (`-fprofile-generate`) `clang` with stage 1, then compiles real dependency libraries from this project (`zlib`, `brotli`, `opus`, `dav1d`, `vorbis`, `theora`, `libpng`, and more) using that instrumented compiler in an isolated training root to collect `.profraw` profiles, merged with `llvm-profdata`.
-3. Rebuilds LLVM with `LLVM_PROFDATA_FILE` pointing to that merged profile and packages the result as `.7z` and `.zip`.
+3. Rebuilds LLVM with `LLVM_PROFDATA_FILE` pointing to that merged profile and packages the result as `.7z`.
 
 To force an immediate rebuild or manual publish, trigger **Build PGO LLVM Toolchain** from the Actions tab (`force` to rebuild without waiting for a change). Published releases are tagged `llvm-pgo-<version>` with a floating `llvm-pgo-latest` release. To build FFmpeg with a PGO compiler produced by this workflow, extract its archive and pass `--llvm <extracted-folder>` to `build.ps1`.
 
