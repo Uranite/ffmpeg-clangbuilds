@@ -1,4 +1,4 @@
-# ffmpeg-clangbuilds Native Windows Build Architecture
+# ffmpeg-clangbuilds Architecture
 
 ## Why This Works Without MSYS2 or MinGW
 
@@ -188,7 +188,7 @@ Checks weekly (Mondays at 03:23 UTC) for a new LLVM release (including pre-relea
 
 ### SVT-AV1-Tritium Auto-Updater
 
-`.github/workflows/update-svt-av1-tritium.yml` checks `Uranite/svt-av1-tritium` (`main`) daily, updates the commit pin in `build/deps.psd1`, verifies native Windows compilation, commits the bump, and dispatches `build.yml`.
+`.github/workflows/update-svt-av1-tritium.yml` checks `Uranite/svt-av1-tritium` (`main`) daily, updates the commit pin in `build/deps.psd1`, verifies Windows compilation, commits the bump, and dispatches `build.yml`.
 
 Manual update commands:
 

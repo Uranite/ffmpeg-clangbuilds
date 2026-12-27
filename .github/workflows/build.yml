@@ -1,4 +1,4 @@
-name: Build FFmpeg (Native Windows Clang)
+name: Build FFmpeg (Windows)
 
 on:
   push:
@@ -137,7 +137,7 @@ jobs:
           Write-Host 'No PGO LLVM release available; falling back to official LLVM.'
           exit 0
 
-      - name: Build FFmpeg natively (LLVM + MSVC CRT + Windows SDK, no MSYS2/MinGW/cross)
+      - name: Build FFmpeg
         shell: pwsh
         run: |
           $extra = @()
@@ -244,7 +244,7 @@ jobs:
             TAG="autobuild-$(date -u +'%Y-%m-%d-%H%M')"
           fi
           cd .build/artifacts
-          gh release create "$TAG" --target "${GITHUB_SHA}" --title "FFmpeg native Windows build $DATE ($TAG)" --notes-file ../notes.md *.7z checksums.sha256 *.manifest.json
+          gh release create "$TAG" --target "${GITHUB_SHA}" --title "FFmpeg Windows build $DATE ($TAG)" --notes-file ../notes.md *.7z checksums.sha256 *.manifest.json
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
 
       - name: Update floating latest release (scheduled full builds only)
@@ -258,7 +258,7 @@ jobs:
           gh release delete --cleanup-tag --yes latest || true
           for i in 1 2 3 4 5 6; do
             sleep 10
-            if gh release create latest --target "${GITHUB_SHA}" --title "Latest native Windows FFmpeg build (${{ github.event_name == 'schedule' && 'weekly' || 'manual' }})" --notes-file ../notes.md *.7z checksums.sha256 *.manifest.json; then
+            if gh release create latest --target "${GITHUB_SHA}" --title "Latest Windows FFmpeg build (${{ github.event_name == 'schedule' && 'weekly' || 'manual' }})" --notes-file ../notes.md *.7z checksums.sha256 *.manifest.json; then
               exit 0
             fi
           done

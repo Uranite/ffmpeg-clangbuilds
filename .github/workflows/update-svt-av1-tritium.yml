@@ -28,7 +28,7 @@ env:
 
 jobs:
   update:
-    name: Bump pin, validate natively, trigger build
+    name: Bump pin, validate, trigger build
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -47,7 +47,7 @@ jobs:
         if: steps.update.outputs.changed == 'true'
         run: git diff -- build/deps.psd1
 
-      - name: Validate native build (LLVM release + unpacked MSVC CRT)
+      - name: Validate build
         if: steps.update.outputs.changed == 'true'
         shell: pwsh
         run: |
