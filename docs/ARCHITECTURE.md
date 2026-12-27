@@ -134,7 +134,7 @@ Dependency pins live in `build/deps.psd1`.
 
 ### Included Libraries
 
-- **Video**: SVT-AV1-Tritium (with `libsvtav1` fractional CRF, preset `-4`, YUV444, and `LENGTH=` Y4M patches), dav1d, libaom (+ VMAF), libvpx, libtheora, x264, x265 (8/10/12-bit merged), rav1e, VVenC, Kvazaar, davs2, xavs2, uavs3d, LCEVCdec, OpenAPV
+- **Video**: SVT-AV1-Tritium, dav1d, libaom (+ VMAF), libvpx, libtheora, x264, x265 (8/10/12-bit merged), rav1e, VVenC, Kvazaar, davs2, xavs2, uavs3d, LCEVCdec, OpenAPV
 - **Audio & DSP**: libopus, libvorbis, LAME (`libmp3lame`), TwoLAME, OpenCore AMR, libopenmpt, game-music-emu, libsoxr, libsamplerate, rubberband (without libsndfile), FFTW3, chromaprint, OpenAL, `fdk-aac` (`nonfree` variants only, with `--enable-nonfree`)
 - **Subtitles**: libass (+ FreeType, HarfBuzz, Fontconfig, FRIBIDI, libunibreak; DirectWrite enabled), libaribb24, libaribcaption, libzvbi (teletext)
 - **Images & filters**: libjxl, libwebp, libzimg, libvidstab, LV2/lilv chain (plus frei0r as an opt-in dependency via `--enable frei0r` or `--only frei0r`, which bundles its plugin DLLs when built)
