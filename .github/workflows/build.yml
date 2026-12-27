@@ -172,7 +172,7 @@ jobs:
             echo "- Requires Windows 10 / 11 (UCRT is part of the OS). No \`libgcc_s_seh\`, \`libstdc++-6\` or \`libwinpthread\` DLLs required."
             echo "- Includes SVT-AV1-Tritium (\`Uranite/svt-av1-tritium\`) with Tritium FFmpeg wrapper patches, dav1d, aom, libvpx, x264, x265, rav1e, vvenc, libplacebo, Vulkan, OpenCL, AMF, ffnvcodec (NVENC/NVDEC), oneVPL (QSV), libass, SDL2 (\`ffplay\`), schannel, and more."
             echo
-            echo "| Archive | Variant | FFmpeg ref | FFmpeg commit | LLVM |"
+            echo "| Archive | Variant | FFmpeg ref | FFmpeg commit | Clang |"
             echo "|---|---|---|---|---|"
             for m in *.manifest.json; do
               [ -e "$m" ] || continue
@@ -217,7 +217,7 @@ jobs:
           gh release delete --cleanup-tag --yes latest || true
           for i in 1 2 3 4 5 6; do
             sleep 10
-            if gh release create latest --target "${GITHUB_SHA}" --title "Latest native Windows FFmpeg build (${{ github.event_name == 'schedule' && 'weekly' || 'manual' }})" --notes-file ../notes.md *.7z checksums.sha256; then
+            if gh release create latest --target "${GITHUB_SHA}" --title "Latest native Windows FFmpeg build (${{ github.event_name == 'schedule' && 'weekly' || 'manual' }})" --notes-file ../notes.md *.7z checksums.sha256 *.manifest.json; then
               exit 0
             fi
           done
