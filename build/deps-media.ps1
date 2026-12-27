@@ -217,6 +217,21 @@ function build_libcurl {
     Write-Pc 'libcurl' 'libcurl HTTP/HTTPS client library' '8.23.1' '-L${libdir} -lcurl -lssl -lcrypto -lcrypt32 -lws2_32 -ladvapi32 -luser32 -lbcrypt -lsecur32 -lnormaliz -liphlpapi -lz -lbrotlidec -lbrotlicommon -lzstd -lnghttp2 -lngtcp2 -lngtcp2_crypto_ossl -lnghttp3 -lpsl -lstdc++' '-I${includedir} -DCURL_STATICLIB'
 }
 
+function build_whisper {
+    enter_src 'whisper'; $s = $script:SRC_DIR
+    cm_fresh $s "${s}/build-wf" @(
+        '-DWHISPER_BUILD_TESTS=OFF', '-DWHISPER_BUILD_EXAMPLES=OFF', '-DWHISPER_BUILD_SERVER=OFF',
+        '-DWHISPER_USE_SYSTEM_GGML=OFF', '-DGGML_CCACHE=OFF', '-DGGML_OPENMP=OFF',
+        '-DGGML_VULKAN=OFF', '-DGGML_OPENCL=ON',
+        '-DGGML_NATIVE=OFF', '-DGGML_SSE42=ON', '-DGGML_AVX=ON', '-DGGML_F16C=ON', '-DGGML_AVX2=ON', '-DGGML_BMI2=ON', '-DGGML_FMA=ON'
+    )
+    Copy-LibAlias @('whisper', 'libwhisper') 'whisper.lib'
+    foreach ($n in 'ggml', 'ggml-base', 'ggml-cpu', 'ggml-opencl') {
+        Copy-LibAlias @($n) "${n}.lib"
+    }
+    Write-Pc 'whisper' 'whisper.cpp speech recognition' '1.9.5' '-L${libdir} -lwhisper -lggml -lggml-base -lggml-cpu -lggml-opencl -lcpmt -lconcrt' '-I${includedir}' 'OpenCL'
+}
+
 function build_lcms2 {
     enter_src 'lcms2'; $s = $script:SRC_DIR
     # lcms2 plugins require pthreads; ffmpeg links only core lcms2

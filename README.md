@@ -1,6 +1,6 @@
 # ffmpeg-llvm
 
-Native Windows x64 builds of FFmpeg compiled with LLVM/Clang against the Microsoft MSVC CRT and Windows SDK, built natively on Windows (`windows-latest`) rather than cross-compiled from Linux.
+Native Windows x64 builds of FFmpeg compiled with LLVM/Clang against the Microsoft MSVC CRT and Windows SDK, built natively on Windows rather than cross-compiled from Linux.
 
 Binaries link the MSVC C/C++ runtime statically (`/MT`) instead of MinGW's CRT, libstdc++, or winpthreads.
 
@@ -53,6 +53,7 @@ Archives (`.7z` by default, plus `*.manifest.json` and `checksums.sha256`) are w
 | `--only a,b` / `--skip a,b` | Build or exclude specific dependencies |
 | `--deps-only` / `--ffmpeg-only` | Build only dependencies, or build FFmpeg against an existing prefix |
 | `--clean` | Remove previous build state and staged outputs before starting |
+| `--with-whisper` | Build `whisper.cpp` (opt-in, off by default) and enable FFmpeg's `whisper` speech-to-text filter (requires FFmpeg 8.0+). Uses the CPU + OpenCL ggml backend to keep binary size moderate |
 | `--pkg-format 7z\|zip` | Archive format in `artifacts/` (default: `7z`) |
 
 Example: build a small subset of dependencies into `prefix/` inside the repository:

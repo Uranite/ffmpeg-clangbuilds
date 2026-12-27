@@ -36,6 +36,10 @@ on:
         description: 'FFmpeg branch or tag to build when overriding (default: master)'
         type: string
         default: 'master'
+      with_whisper:
+        description: 'Enable whisper.cpp speech-to-text filter (off by default)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -116,7 +120,9 @@ jobs:
       - name: Build FFmpeg natively (LLVM + MSVC CRT + Windows SDK, no MSYS2/MinGW/cross)
         shell: pwsh
         run: |
-          ./build/build.ps1 --variant '${{ matrix.variant }}' --branch '${{ matrix.branch }}' --pkg-format 7z
+          $extra = @()
+          if ('${{ inputs.with_whisper }}' -eq 'true') { $extra += '--with-whisper' }
+          ./build/build.ps1 --variant '${{ matrix.variant }}' --branch '${{ matrix.branch }}' --pkg-format 7z @extra
 
       - name: Upload build logs on failure
         if: failure()

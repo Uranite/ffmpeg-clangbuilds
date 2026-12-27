@@ -76,6 +76,7 @@
 
     libjxl        = @{ Repo = 'https://github.com/libjxl/libjxl.git'; Commit = 'a14f4e0ff32c07cbd19eae144c850e8bbfee2261'; Submodules = @('third_party/highway') }
     opencl        = @{ Headers = 'https://github.com/KhronosGroup/OpenCL-Headers/archive/82f60316cc142e7b21dc1d8983b26de18858fbd9.tar.gz'; Loader = 'https://github.com/KhronosGroup/OpenCL-ICD-Loader/archive/d0be526adb156de7f701024acc811182c984d4c5.tar.gz' }
+    whisper       = @{ Repo = 'https://github.com/ggml-org/whisper.cpp.git'; Commit = 'aba02defd6bb6ff5de63721c21e3456645c153e2' }
 
     'vulkan-headers' = @{ Repo = 'https://github.com/KhronosGroup/Vulkan-Headers.git'; Commit = 'v1.4.368' }
     vulkan        = @{ Url = 'https://github.com/KhronosGroup/Vulkan-Headers/raw/v1.4.368/include/vulkan/vulkan_core.h' }

@@ -1,8 +1,8 @@
 function Get-Dag {
     $e = @{}
     $add = {
-        param($name, $fn, $deps, $enable, $tier = 'all', $minff = 0)
-        $e[$name] = @{ Fn = $fn; Deps = @($deps); Enable = @($enable); Tier = $tier; MinFF = $minff }
+        param($name, $fn, $deps, $enable, $tier = 'all', $minff = 0, $optIn = $false)
+        $e[$name] = @{ Fn = $fn; Deps = @($deps); Enable = @($enable); Tier = $tier; MinFF = $minff; OptIn = $optIn }
     }
 
     & $add 'zlib' 'build_zlib' @() @('--enable-zlib')
@@ -80,6 +80,7 @@ function Get-Dag {
     & $add 'lcms2' 'build_lcms2' @() @('--enable-lcms2') 'all' 501
     & $add 'libjxl' 'build_libjxl' @('brotli', 'lcms2') @('--enable-libjxl') 'all' 601
     & $add 'opencl' 'build_opencl' @() @('--enable-opencl')
+    & $add 'whisper' 'build_whisper' @('opencl') @('--enable-whisper') 'all' 800 $true
 
     & $add 'vulkan-headers' 'build_vulkan-headers' @() @()
     & $add 'vulkan' 'build_vulkan' @('vulkan-headers') @('--enable-vulkan') 'all' 405
@@ -169,7 +170,15 @@ function Select-DagTasks($dag, $opts, $variantInfo, $ffver) {
         }
     } else {
         foreach ($k in $dag.Keys) {
-            if ($licOk[$k] -and ($skipList -notcontains $k)) { $sel[$k] = $true }
+            if (!$licOk[$k] -or $skipList -contains $k) { continue }
+            if ($dag[$k]['OptIn']) {
+                $wantOptIn = $opts['withWhisper'] -and $k -eq 'whisper'
+                if (!$wantOptIn -and !($onlyList -contains $k)) { continue }
+            }
+            $sel[$k] = $true
+        }
+        if ($onlyList.Count -eq 0 -and $opts['withWhisper'] -and $licOk['whisper']) {
+            foreach ($k in @('whisper') + $dag['whisper'].Deps) { $sel[$k] = $true }
         }
     }
     return $sel

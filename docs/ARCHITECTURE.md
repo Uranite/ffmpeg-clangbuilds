@@ -9,7 +9,7 @@ Native Windows FFmpeg builds have traditionally taken one of two approaches:
 1. **MSVC `cl.exe` via `msbuild`** (FFmpeg's `msvc` toolchain): uses MSVC headers and libraries with `--toolchain=msvc`, which forces `clang-cl`/`cl` flag syntax inside `configure` and breaks many third-party packages that expect `-Wl,`, `-pthread`, or GCC-style flags.
 2. **MinGW cross-builds**: uses MinGW-w64 headers, the MinGW CRT, and `libgcc`/`libstdc++`/`winpthread`, typically built in Linux Docker containers.
 
-This project takes a third path: compiling natively on Windows (`windows-latest` in CI) with LLVM/Clang against the Microsoft MSVC CRT and Windows SDK, with nothing installed system-wide or registered with Windows Installer.
+This project takes a third path: compiling natively on Windows with LLVM/Clang against the Microsoft MSVC CRT and Windows SDK, with nothing installed system-wide or registered with Windows Installer.
 
 ### 1. Compiler: LLVM from GitHub Releases
 
@@ -127,6 +127,7 @@ The PowerShell driver uses:
 | `--ffmpeg-only` | Skip building dependencies and build FFmpeg against libraries already in `<root>/prefix` |
 | `--keep-going` | Keep building other libraries when one fails (skipping only those that depend on it), reporting all failures at the end |
 | `--sys-msvc` | Use a local Visual Studio + Windows SDK installation instead of unpacking Microsoft packages |
+| `--with-whisper` | Opt-in (off by default): builds `whisper.cpp` (CPU + OpenCL ggml backend, native `clang`) and passes `--enable-whisper` on FFmpeg 8.0+ |
 | `--pkg-format 7z\|zip` | Archive format written to `artifacts/` (default: `7z`) |
 | `--update` | Re-fetch newer toolchains and refresh git trees |
 
@@ -148,7 +149,7 @@ Dependency pins live in `build/deps.psd1`.
 | Component | Reason |
 |---|---|
 | X11 / XCB / `libX*` / `libxshmfence` / `xorg-macros`, PulseAudio, `libdrm`, `libpciaccess`, VAAPI-on-DRM | Linux/Unix display and audio infrastructure |
-| `whisper.cpp` | `ggml` static archives and GPU backends substantially increase binary size and build disk usage for a filter that still requires separate model weight files |
+| `whisper.cpp` (opt-in via `--with-whisper`) | Off by default because `ggml` increases binary size and the `whisper` filter also needs separate model weight files; builds natively with CPU + OpenCL backend when enabled |
 | `mingw-w64` CRT/headers/pthreads, `mingw-std-threads` | Replaced by native MSVC CRT and Win32 threads |
 
 ### Source Patches (`patches/`)
