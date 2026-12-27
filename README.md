@@ -51,7 +51,7 @@ Archives (`.7z`, plus `*.manifest.json` and `checksums.sha256`) are written to `
 | `--deps-only` / `--ffmpeg-only` | Build only dependencies, or build FFmpeg against an existing prefix |
 | `--clean` | Remove previous build state and staged outputs before starting |
 
-Example: build only dav1d and SVT-AV1 (plus their dependencies) and compile FFmpeg with just those enabled:
+Example: build only dav1d and SVT-AV1 and compile FFmpeg with just those external libraries enabled:
 
 ```powershell
 ./build/build.ps1 --only dav1d,svtav1
