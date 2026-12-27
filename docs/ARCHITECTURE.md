@@ -33,7 +33,7 @@ From `https://aka.ms/vs/17/release/channel` (`VisualStudio.vsman`), the toolchai
 
 These unpack into `<root>/opt/msvc` (headers under `include/`, libraries under `lib/x64/`, host binaries under `bin/Hostx64/x64/`).
 
-For MSVC C++ static runtime symbols, `libcpmt.lib`, `libconcrt.lib`, and `libvcruntime.lib` are copied into `<root>/prefix/lib` as `cpmt.lib`, `concrt.lib`, and `vcruntime.lib`. Host `shim/clang` and `shim/clang++` wrappers (placed first on `PATH` inside MSYS) rewrite any literal `-lstdc++` to `-lcpmt -lconcrt` before invoking LLVM's `clang`/`clang++`. Without this rewrite, Clang's driver translates `-lstdc++` into the MinGW-only `-Z-reserved-lib-stdc++` linker flag, triggering an `lld-link: warning: ignoring unknown argument` that FFmpeg's `configure` treats as a link failure. `Normalize-PcFile` also strips `-lstdc++` from `.pc` files. The result links the MSVC STL statically with no `MSVCP140.dll` or `vcruntime140.dll` imports.
+For MSVC C++ static runtime symbols, `libcpmt.lib`, `libconcrt.lib`, and `libvcruntime.lib` are copied into `<root>/prefix/lib` as `cpmt.lib`, `concrt.lib`, and `vcruntime.lib`. Host `shim/clang` and `shim/clang++` wrappers (placed ahead of LLVM on `PATH` inside MSYS) rewrite any literal `-lstdc++` to `-lcpmt -lconcrt` before invoking LLVM's `clang`/`clang++`. Without this rewrite, Clang's driver translates `-lstdc++` into the MinGW-only `-Z-reserved-lib-stdc++` linker flag, triggering an `lld-link: warning: ignoring unknown argument` that FFmpeg's `configure` treats as a link failure. `Normalize-PcFile` also strips `-lstdc++` from `.pc` files. The result links the MSVC STL statically with no `MSVCP140.dll` or `vcruntime140.dll` imports.
 
 ### 3. Windows SDK from NuGet
 
@@ -80,7 +80,7 @@ Some upstreams run host-side code generators or build scripts while compiling fo
 - Host-only helper binaries (`gperf.exe` and the MSYS runtime DLLs it needs to launch) live in `<root>/opt/tools-bin` and `<root>/msys/usr/bin` and run strictly as build-host executables.
 - Their generated text/C outputs are compiled by `clang` for `x86_64-pc-windows-msvc`.
 - Meson receives a per-process `--native-file` pointing `python` at the staged Python binary (rather than PyInstaller's frozen `meson runpython`), and Python embed's `._pth` file is removed so Meson projects that set `PYTHONPATH` (such as libplacebo's `jinja2` submodule) resolve imports normally.
-- `Finish-Stage` removes `.exe`, `.dll`, and `.pdb` files from `<root>/prefix/bin`, and `finish` deletes `*.la` and `*.dll.a` files across the prefix.
+- `Finish-Stage` removes `.exe`, `.dll`, and `.pdb` files from `<root>/prefix/bin`, and `Finish-PrefixAll` deletes `*.la` and `*.dll.a` files across the prefix.
 
 ## Windows/POSIX Portability Shims
 
@@ -123,7 +123,6 @@ The PowerShell driver uses:
 | `--inner N` | Parallel compile jobs per dependency process (`make -jN` / `ninja -jN`) |
 | `--clean` | Wipe `prefix`, `state`, and `stage` under `--root` before building |
 | `--deps-only` | Build and install dependencies into `<root>/prefix` without building FFmpeg |
-| `--deps-only` | Build and install dependencies into `<root>/prefix` without building FFmpeg |
 | `--ffmpeg-only` | Skip building dependencies and build FFmpeg against libraries already in `<root>/prefix` |
 | `--keep-going` | Keep building other libraries when one fails (skipping only those that depend on it), reporting all failures at the end |
 | `--llvm <dir>` | Use a custom LLVM toolchain directory (e.g. a PGO build) instead of `<root>/opt/llvm` |
@@ -162,7 +161,7 @@ Applied automatically during the build (`git apply` via `patch_apply`):
 
 Before packaging, builds run two checks:
 
-1. **COFF import audit**: runs `llvm-readobj --coff-imports ffmpeg.exe` to verify only Windows system DLLs are imported (`KERNEL32.dll`, `WS2_32.dll`, `d3d11.dll`, etc.), with zero `libgcc`, `libstdc++-6`, `libwinpthread`, MSYS, or `vcruntime140.dll` dependencies.
+1. **COFF import audit**: runs `llvm-readobj --coff-imports` on all staged `.exe` and `.dll` binaries to verify only Windows system DLLs are imported (`KERNEL32.dll`, `WS2_32.dll`, `d3d11.dll`, etc.), with zero `libgcc`, `libstdc++-6`, `libwinpthread`, MSYS, or `vcruntime140.dll` dependencies.
 2. **Smoke tests**: executes real encode/decode passes covering FFV1, AAC, SVT-AV1, rav1e, x264, and x265.
 
 ## CI & Maintenance Workflows

@@ -35,8 +35,9 @@ Write-Host "Repository: $repo`nRef:        $Ref`nCommit:     $commitSha`nCurrent
 
 $changed = $commitSha -ne $current
 if ($changed -and !$DryRun) {
-    $replacement = "svtav1        = @{ Repo = '$repo'; Commit = '$commitSha' }"
-    $updated = [regex]::Replace($pins, "(?m)^    svtav1\s*=\s*@\{\s*Repo\s*=\s*'[^']+'\s*;\s*Commit\s*=\s*'[^']+'\s*\}", $replacement)
+    $replacement = "    svtav1        = @{ Repo = '$repo'; Commit = '$commitSha' }"
+    $updated = [regex]::Replace($pins, "(?m)^\s*svtav1\s*=\s*@\{\s*Repo\s*=\s*'[^']+'\s*;\s*Commit\s*=\s*'[^']+'\s*\}", $replacement)
+    if ($updated -ceq $pins) { throw "Failed to update svtav1 pin in build/deps.psd1" }
     [IO.File]::WriteAllText($pinsFile, $updated, [Text.UTF8Encoding]::new($false))
     Write-Host "Updated build/deps.psd1"
 }
