@@ -1,6 +1,6 @@
 function build_vulkan-headers {
     enter_src 'vulkan-headers'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-fl" @('-DVULKAN_HEADERS_ENABLE_MODULE=NO', '-DVULKAN_HEADERS_ENABLE_TESTS=NO', '-DVULKAN_HEADERS_ENABLE_INSTALL=YES')
+    cm_fresh $s "${s}/build-fc" @('-DVULKAN_HEADERS_ENABLE_MODULE=NO', '-DVULKAN_HEADERS_ENABLE_TESTS=NO', '-DVULKAN_HEADERS_ENABLE_INSTALL=YES')
 }
 
 function build_vulkan {
@@ -32,30 +32,30 @@ function build_vulkan {
     [void]$sb.AppendLine('#include <windows.h>')
     foreach ($c in $cmds) { [void]$sb.AppendLine("static PFN_$($c[0]) ptr_$($c[0]) = NULL;") }
     [void]$sb.AppendLine(@'
-static HMODULE fl_vk_module = NULL;
-static INIT_ONCE fl_vk_once = INIT_ONCE_STATIC_INIT;
-static BOOL CALLBACK fl_vk_load_once(PINIT_ONCE once, PVOID param, PVOID *context) {
+static HMODULE fc_vk_module = NULL;
+static INIT_ONCE fc_vk_once = INIT_ONCE_STATIC_INIT;
+static BOOL CALLBACK fc_vk_load_once(PINIT_ONCE once, PVOID param, PVOID *context) {
     (void)once; (void)param; (void)context;
-    fl_vk_module = LoadLibraryExA("vulkan-1.dll", NULL, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
-    if (!fl_vk_module) return FALSE;
+    fc_vk_module = LoadLibraryExA("vulkan-1.dll", NULL, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+    if (!fc_vk_module) return FALSE;
 '@)
     foreach ($c in $cmds) {
         $n = $c[0]
-        [void]$sb.AppendLine("    ptr_${n} = (PFN_${n})GetProcAddress(fl_vk_module, `"${n}`");")
+        [void]$sb.AppendLine("    ptr_${n} = (PFN_${n})GetProcAddress(fc_vk_module, `"${n}`");")
     }
     [void]$sb.AppendLine(@'
     return TRUE;
 }
-static int fl_vk_ready(void) {
-    if (!fl_vk_module) InitOnceExecuteOnce(&fl_vk_once, fl_vk_load_once, NULL, NULL);
-    return fl_vk_module != NULL;
+static int fc_vk_ready(void) {
+    if (!fc_vk_module) InitOnceExecuteOnce(&fc_vk_once, fc_vk_load_once, NULL, NULL);
+    return fc_vk_module != NULL;
 }
 '@)
     foreach ($c in $cmds) {
         $n, $ret = $c[0], $c[1]
         $decl = if ($c[2]) { $c[2] } else { 'void' }
         [void]$sb.AppendLine("VKAPI_ATTR ${ret} VKAPI_CALL ${n}(${decl}) {")
-        [void]$sb.AppendLine("    if (fl_vk_ready() && ptr_${n}) {")
+        [void]$sb.AppendLine("    if (fc_vk_ready() && ptr_${n}) {")
         if ($ret -eq 'void') {
             [void]$sb.AppendLine("        ptr_${n}($($c[3]));")
         } else {
@@ -83,12 +83,12 @@ static int fl_vk_ready(void) {
 
 function build_spirv-headers {
     enter_src 'spirv-headers'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-fl" @('-DSPIRV_HEADERS_ENABLE_TESTS=OFF', '-DSPIRV_HEADERS_ENABLE_INSTALL=ON')
+    cm_fresh $s "${s}/build-fc" @('-DSPIRV_HEADERS_ENABLE_TESTS=OFF', '-DSPIRV_HEADERS_ENABLE_INSTALL=ON')
 }
 
 function build_spirv_cross {
     enter_src 'spirv-cross'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-fl" @('-DSPIRV_CROSS_SHARED=OFF', '-DSPIRV_CROSS_STATIC=ON', '-DSPIRV_CROSS_CLI=OFF', '-DSPIRV_CROSS_ENABLE_TESTS=OFF', '-DSPIRV_CROSS_FORCE_PIC=ON', '-DSPIRV_CROSS_ENABLE_CPP=OFF')
+    cm_fresh $s "${s}/build-fc" @('-DSPIRV_CROSS_SHARED=OFF', '-DSPIRV_CROSS_STATIC=ON', '-DSPIRV_CROSS_CLI=OFF', '-DSPIRV_CROSS_ENABLE_TESTS=OFF', '-DSPIRV_CROSS_FORCE_PIC=ON', '-DSPIRV_CROSS_ENABLE_CPP=OFF')
     $cm = Get-Content -Raw "${s}/CMakeLists.txt"
     $maj = [regex]::Match($cm, 'set\(spirv-cross-abi-major\s+(\d+)\)').Groups[1].Value
     $min = [regex]::Match($cm, 'set\(spirv-cross-abi-minor\s+(\d+)\)').Groups[1].Value
@@ -107,7 +107,7 @@ function build_shaderc {
         & "${OPT}/python/python.exe" -c "import sys; exec(compile(open(r'utils/git-sync-deps', 'rb').read(), 'utils/git-sync-deps', 'exec'), {'__name__': '__main__', '__file__': r'utils/git-sync-deps', 'exit': sys.exit})"
         if ($LASTEXITCODE) { die 'shaderc git-sync-deps failed' }
     } finally { Pop-Location }
-    $b = "${s}/build-fl"
+    $b = "${s}/build-fc"
     cm_fresh $s $b @('-DSHADERC_SKIP_TESTS=ON', '-DSHADERC_SKIP_EXAMPLES=ON', '-DSHADERC_SKIP_COPYRIGHT_CHECK=ON', '-DENABLE_EXCEPTIONS=ON', '-DENABLE_GLSLANG_BINARIES=OFF', '-DSPIRV_SKIP_EXECUTABLES=ON', '-DSPIRV_TOOLS_BUILD_STATIC=ON', '-DBUILD_SHARED_LIBS=OFF') @('install')
     if (!(Get-ChildItem $b -Recurse -Filter 'glslc.exe' -File -ErrorAction Ignore)) {
         & "${OPT}/cmake/bin/cmake.exe" --build $b --target glslc --parallel $script:INNER_JOBS
@@ -136,7 +136,7 @@ function build_shaderc {
 
 function build_libplacebo {
     enter_src 'libplacebo'; $s = $script:SRC_DIR
-    ms $s "${s}/build-fl" @(
+    ms $s "${s}/build-fc" @(
         '-Dvulkan=enabled', '-Dvk-proc-addr=enabled', "-Dvulkan-registry=${PREFIX}/share/vulkan/registry/vk.xml",
         '-Dshaderc=enabled', '-Dglslang=disabled', '-Dlcms=enabled', '-Dxxhash=enabled',
         '-Ddemos=false', '-Dtests=false', '-Dfuzz=false', '-Dd3d11=enabled', '-Dopengl=disabled', '-Ddovi=disabled'
@@ -146,7 +146,7 @@ function build_libplacebo {
 
 function build_sdl2 {
     enter_src 'sdl2'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-fl" @('-DSDL_SHARED=OFF', '-DSDL_STATIC=ON', '-DSDL_STATIC_PIC=ON', '-DSDL_TEST=OFF', '-DSDL_CCACHE=OFF', '-DSDL_LIBSAMPLERATE=ON', '-DSDL_LIBSAMPLERATE_SHARED=OFF')
+    cm_fresh $s "${s}/build-fc" @('-DSDL_SHARED=OFF', '-DSDL_STATIC=ON', '-DSDL_STATIC_PIC=ON', '-DSDL_TEST=OFF', '-DSDL_CCACHE=OFF', '-DSDL_LIBSAMPLERATE=ON', '-DSDL_LIBSAMPLERATE_SHARED=OFF')
     Copy-LibAlias @('SDL2-static', 'libSDL2', 'SDL2') 'SDL2.lib'
     $pc = "${PREFIX}/lib/pkgconfig/sdl2.pc"
     if (Test-Path $pc) {
@@ -171,7 +171,7 @@ function build_openal {
         $t = [IO.File]::ReadAllText($numH).Replace('unsigned{std::bit_width(max_exponent)}', 'static_cast<unsigned>(std::bit_width(max_exponent))')
         [IO.File]::WriteAllText($numH, $t, [Text.UTF8Encoding]::new($false))
     }
-    cm_fresh $s "${s}/build-fl" @('-DALSOFT_ENABLE_MODULES=OFF', '-DALSOFT_ENABLE_SSE=ON', '-DCMAKE_CXX_SCAN_FOR_MODULES=OFF', '-DLIBTYPE=STATIC', '-DALSOFT_UTILS=OFF', '-DALSOFT_EXAMPLES=OFF')
+    cm_fresh $s "${s}/build-fc" @('-DALSOFT_ENABLE_MODULES=OFF', '-DALSOFT_ENABLE_SSE=ON', '-DCMAKE_CXX_SCAN_FOR_MODULES=OFF', '-DLIBTYPE=STATIC', '-DALSOFT_UTILS=OFF', '-DALSOFT_EXAMPLES=OFF')
     Copy-LibAlias @('OpenAL32', 'openal', 'libopenal') 'openal.lib'
     Write-Pc 'openal' 'OpenAL Soft' '1.23.1' '-L${libdir} -lopenal -lole32 -luuid -lshell32 -luser32 -lavrt -lwinmm -lstdc++' '-I${includedir} -DAL_LIBTYPE_STATIC'
 }
@@ -184,7 +184,7 @@ function build_openapv {
         $t = $t.Replace('#if(defined(_WIN64) || defined(_WIN32)) && !defined(__GNUC__)', '#if defined(_WIN32)').Replace('#include <intrin.h >', "#include <intrin.h>`n#include <immintrin.h>").Replace('__xgetbv(', '_xgetbv(')
         [IO.File]::WriteAllText($u.FullName, $t, [Text.UTF8Encoding]::new($false))
     }
-    cm_fresh $s "${s}/build-fl" @('-DOAPV_BUILD_SHARED_LIB=OFF', '-DOAPV_BUILD_APPS=OFF', '-DENABLE_TESTS=OFF', "-DCMAKE_C_FLAGS=${env:COMMON_CFLAGS} -D_USE_MATH_DEFINES -msse4.1 -mavx2")
+    cm_fresh $s "${s}/build-fc" @('-DOAPV_BUILD_SHARED_LIB=OFF', '-DOAPV_BUILD_APPS=OFF', '-DENABLE_TESTS=OFF', "-DCMAKE_C_FLAGS=${env:COMMON_CFLAGS} -D_USE_MATH_DEFINES -msse4.1 -mavx2")
     Remove-Item -Recurse -Force -ErrorAction Ignore "${PREFIX}/lib/oapv", "${PREFIX}/share"
     Remove-Item -Force -ErrorAction Ignore "${PREFIX}/include/oapv/oapv_exports.h"
     if (!(Test-Path "${PREFIX}/lib/pkgconfig/oapv.pc")) {
@@ -199,7 +199,7 @@ function build_onevpl {
     enter_src 'onevpl'; $s = $script:SRC_DIR
     $mfxH = "${s}/libvpl/src/windows/mfx_dispatcher_defs.h"
     if (has '#if _MSC_VER < 1400' $mfxH) { sedx '^#if _MSC_VER < 1400$' '#if defined(_MSC_VER) && _MSC_VER < 1400' @($mfxH) }
-    cm_fresh $s "${s}/build-fl" @('-DBUILD_DISPATCHER=ON', '-DBUILD_DEV=ON', '-DBUILD_PREVIEW=OFF', '-DBUILD_TOOLS=OFF', '-DBUILD_TOOLS_ONEVPL_EXPERIMENTAL=OFF', '-DINSTALL_EXAMPLE_CODE=OFF', '-DBUILD_SHARED_LIBS=OFF', '-DBUILD_TESTS=OFF')
+    cm_fresh $s "${s}/build-fc" @('-DBUILD_DISPATCHER=ON', '-DBUILD_DEV=ON', '-DBUILD_PREVIEW=OFF', '-DBUILD_TOOLS=OFF', '-DBUILD_TOOLS_ONEVPL_EXPERIMENTAL=OFF', '-DINSTALL_EXAMPLE_CODE=OFF', '-DBUILD_SHARED_LIBS=OFF', '-DBUILD_TESTS=OFF')
     Remove-Item -Recurse -Force -ErrorAction Ignore "${PREFIX}/etc", "${PREFIX}/share"
     Copy-LibAlias @('libvpl', 'vpl') 'vpl.lib'
     $pc = "${PREFIX}/lib/pkgconfig/vpl.pc"
@@ -225,10 +225,10 @@ function build_amf {
 function build_avisynth {
     enter_src 'avisynth'; $s = $script:SRC_DIR
     git -C $s -c user.name=ffmpeg-clangbuilds -c user.email=ffmpeg-clangbuilds@localhost tag -f -a ffbuild -m FFbuild
-    cm -S $s -B "${s}/build-fl" @('-DHEADERS_ONLY=ON')
-    & "${OPT}/cmake/bin/cmake.exe" --build "${s}/build-fl" --target VersionGen --parallel $script:INNER_JOBS
+    cm -S $s -B "${s}/build-fc" @('-DHEADERS_ONLY=ON')
+    & "${OPT}/cmake/bin/cmake.exe" --build "${s}/build-fc" --target VersionGen --parallel $script:INNER_JOBS
     if ($LASTEXITCODE) { die 'AviSynth VersionGen failed' }
-    & "${OPT}/cmake/bin/cmake.exe" --install "${s}/build-fl"
+    & "${OPT}/cmake/bin/cmake.exe" --install "${s}/build-fc"
     if ($LASTEXITCODE) { die 'AviSynth headers install failed' }
 }
 
@@ -254,7 +254,7 @@ function build_vapoursynth {
 function build_libudfread {
     enter_src 'libudfread'; $s = $script:SRC_DIR
     sedx '-DUDFREAD_API_EXPORT' '-DUDFREAD_API_EXPORT_DISABLED' @("${s}/src/meson.build")
-    ms $s "${s}/build-fl" @('-Denable_examples=false')
+    ms $s "${s}/build-fc" @('-Denable_examples=false')
     Copy-Item "${PREFIX}/lib/pkgconfig/libudfread.pc" "${PREFIX}/lib/pkgconfig/udfread.pc" -Force
 }
 
@@ -262,7 +262,7 @@ function build_dvd_css {
     enter_src 'dvd-css'; $s = $script:SRC_DIR
     sedx 'SUPPORT_ATTRIBUTE_VISIBILITY_DEFAULT' 'SUPPORT_ATTRIBUTE_VISIBILITY_DEFAULT_DISABLED' @("${s}/meson.build")
     sedx '-DLIBDVDCSS_EXPORTS' '-DLIBDVDCSS_EXPORTS_DISABLED' @("${s}/src/meson.build")
-    ms $s "${s}/build-fl" @('-Denable_docs=false', '-Denable_examples=false', "-Dc_args=${env:COMMON_CFLAGS} -DPATH_MAX=4096 -Dprint_error=dvdcss_print_error -Dprint_debug=dvdcss_print_debug")
+    ms $s "${s}/build-fc" @('-Denable_docs=false', '-Denable_examples=false', "-Dc_args=${env:COMMON_CFLAGS} -DPATH_MAX=4096 -Dprint_error=dvdcss_print_error -Dprint_debug=dvdcss_print_debug")
     $cpc = "${PREFIX}/lib/pkgconfig/libdvdcss.pc"
     if (Test-Path $cpc) {
         $ct = [IO.File]::ReadAllText($cpc) -replace '-ldvdcss', '-ldvdcss -lshell32 -ladvapi32'
@@ -275,7 +275,7 @@ function build_dvd_read {
     sedx '-DDVDREAD_API_EXPORT' '-DDVDREAD_API_EXPORT_DISABLED' @("${s}/src/meson.build")
     $fw = "${s}/src/file/file_win32.c"
     if (Test-Path $fw) { (Get-Content -Raw $fw) -replace 'static_assert\(sizeof\(off_t\)[^\r\n]+', '/* off_t size assert disabled on UCRT */' | Set-Content $fw -NoNewline -Encoding utf8 }
-    ms $s "${s}/build-fl" @('-Denable_docs=false', '-Dlibdvdcss=enabled', "-Dc_args=${env:COMMON_CFLAGS} -DPATH_MAX=4096 -Dfile_open_default=libdvdread_file_open_default -Ddir_open_default=libdvdread_dir_open_default")
+    ms $s "${s}/build-fc" @('-Denable_docs=false', '-Dlibdvdcss=enabled', "-Dc_args=${env:COMMON_CFLAGS} -DPATH_MAX=4096 -Dfile_open_default=libdvdread_file_open_default -Ddir_open_default=libdvdread_dir_open_default")
 }
 
 function build_dvd_nav {
@@ -291,7 +291,7 @@ function build_dvd_nav {
     }
     $lines = Get-Content $topMb | Where-Object { $_ -notmatch "'-mno-ms-bitfields'" }
     Set-Content $topMb $lines -Encoding utf8
-    $inc = "${s}/fl-posix-inc"
+    $inc = "${s}/fc-posix-inc"
     New-Item -ItemType Directory -Force "${inc}/sys" | Out-Null
     Set-Content "${inc}/sys/time.h" '#pragma once
 #ifndef _WINSOCK2API_
@@ -326,7 +326,7 @@ typedef SSIZE_T ssize_t;
         $t = [IO.File]::ReadAllText($rcf) -replace '#\s*define dprintf\(fmt, str\)', '#define dprintf(...)'
         [IO.File]::WriteAllText($rcf, $t, [Text.UTF8Encoding]::new($false))
     }
-    ms $s "${s}/build-fl" @('-Denable_docs=false', '-Denable_examples=false', "-Dc_args=${env:COMMON_CFLAGS} -I${inc}")
+    ms $s "${s}/build-fc" @('-Denable_docs=false', '-Denable_examples=false', "-Dc_args=${env:COMMON_CFLAGS} -I${inc}")
 }
 
 function build_libbluray {
@@ -335,7 +335,7 @@ function build_libbluray {
     $mb = "${s}/meson.build"
     $lines = Get-Content $mb | Where-Object { $_ -notmatch "'ssp'" }
     Set-Content $mb $lines -Encoding utf8
-    ms $s "${s}/build-fl" @(
+    ms $s "${s}/build-fc" @(
         '-Denable_docs=false', '-Denable_tools=false', '-Denable_devtools=false', '-Denable_examples=false',
         '-Dbdj_jar=disabled', '-Dfontconfig=enabled', '-Dfreetype=enabled', '-Dlibxml2=enabled',
         "-Dc_args=${env:COMMON_CFLAGS} -Ddec_init=libbr_dec_init"
@@ -347,12 +347,12 @@ function build_libbluray {
 function build_frei0r {
     enter_src 'frei0r'; $s = $script:SRC_DIR
     Set-Content -NoNewline "${s}/test/CMakeLists.txt" -Value ''
-    cm_fresh $s "${s}/build-fl" @('-DWITHOUT_OPENCV=ON', '-DWITHOUT_FACERECOGNITION=ON', '-DWITHOUT_CAIRO=ON', '-DWITHOUT_GAVL=ON')
+    cm_fresh $s "${s}/build-fc" @('-DWITHOUT_OPENCV=ON', '-DWITHOUT_FACERECOGNITION=ON', '-DWITHOUT_CAIRO=ON', '-DWITHOUT_GAVL=ON')
     $h = Get-ChildItem "${PREFIX}/include" -Recurse -Filter 'frei0r.h' -ErrorAction Ignore | Select-Object -First 1
     if (!$h) { $h = Get-ChildItem $s -Recurse -Filter 'frei0r.h' | Select-Object -First 1 }
     if ($h -and ([IO.Path]::GetFullPath($h.FullName) -ne [IO.Path]::GetFullPath("${PREFIX}/include/frei0r.h"))) { Copy-Item $h.FullName "${PREFIX}/include/frei0r.h" -Force }
     # opt-in task: keep plugin DLLs under plugins/frei0r-1 so package_ffmpeg bundles them when built
-    $plug = Get-ChildItem "${s}/build-fl" -Recurse -Directory -Filter 'frei0r-1' -ErrorAction Ignore | Select-Object -First 1
+    $plug = Get-ChildItem "${s}/build-fc" -Recurse -Directory -Filter 'frei0r-1' -ErrorAction Ignore | Select-Object -First 1
     $dst = "${ROOT}/plugins/frei0r-1"
     New-Item -ItemType Directory -Force $dst | Out-Null
     if ($plug) {
@@ -400,30 +400,30 @@ make -j$($script:INNER_JOBS) SHARED_LIB= SPECIFIC_CFLAGS= AFLAGS='-I`$(<D)/ -I..
 
 function build_lv2 {
     enter_src 'lv2'; $s = $script:SRC_DIR
-    ms $s "${s}/build-fl" @('-Ddocs=disabled', '-Dtests=disabled', '-Donline_docs=false')
+    ms $s "${s}/build-fc" @('-Ddocs=disabled', '-Dtests=disabled', '-Donline_docs=false')
 }
 
 function build_serd {
     enter_src 'serd'; $s = $script:SRC_DIR
-    ms $s "${s}/build-fl" @('-Ddocs=disabled', '-Dtools=disabled', '-Dtests=disabled')
+    ms $s "${s}/build-fc" @('-Ddocs=disabled', '-Dtools=disabled', '-Dtests=disabled')
 }
 
 function build_zix {
     enter_src 'zix'; $s = $script:SRC_DIR
-    ms $s "${s}/build-fl" @('-Ddocs=disabled', '-Dbenchmarks=disabled', '-Dtests=disabled', '-Dtests_cpp=disabled')
+    ms $s "${s}/build-fc" @('-Ddocs=disabled', '-Dbenchmarks=disabled', '-Dtests=disabled', '-Dtests_cpp=disabled')
 }
 
 function build_sord {
     enter_src 'sord'; $s = $script:SRC_DIR
-    ms $s "${s}/build-fl" @('-Ddocs=disabled', '-Dtools=disabled', '-Dtests=disabled')
+    ms $s "${s}/build-fc" @('-Ddocs=disabled', '-Dtools=disabled', '-Dtests=disabled')
 }
 
 function build_sratom {
     enter_src 'sratom'; $s = $script:SRC_DIR
-    ms $s "${s}/build-fl" @('-Ddocs=disabled', '-Dtests=disabled')
+    ms $s "${s}/build-fc" @('-Ddocs=disabled', '-Dtests=disabled')
 }
 
 function build_lilv {
     enter_src 'lilv'; $s = $script:SRC_DIR
-    ms $s "${s}/build-fl" @('-Ddocs=disabled', '-Dtools=disabled', '-Dtests=disabled', '-Dbindings_py=disabled')
+    ms $s "${s}/build-fc" @('-Ddocs=disabled', '-Dtools=disabled', '-Dtests=disabled', '-Dbindings_py=disabled')
 }

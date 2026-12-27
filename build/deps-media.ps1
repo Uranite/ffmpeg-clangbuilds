@@ -1,20 +1,20 @@
 function build_gme {
     enter_src 'gme'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-fl" @('-DCMAKE_DISABLE_FIND_PACKAGE_SDL2=1', '-DENABLE_UBSAN=OFF')
+    cm_fresh $s "${s}/build-fc" @('-DCMAKE_DISABLE_FIND_PACKAGE_SDL2=1', '-DENABLE_UBSAN=OFF')
     Copy-LibAlias @('gme', 'libgme') 'gme.lib'
     Write-Pc 'gme' 'Game Music Emu' '0.6.3' '-L${libdir} -lgme -lstdc++' '-I${includedir}'
 }
 
 function build_snappy {
     enter_src 'snappy'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-fl" @('-DSNAPPY_BUILD_TESTS=OFF', '-DSNAPPY_BUILD_BENCHMARKS=OFF', '-DSNAPPY_FUZZING_BUILD=OFF', '-DSNAPPY_REQUIRE_AVX=OFF', '-DSNAPPY_REQUIRE_AVX2=OFF')
+    cm_fresh $s "${s}/build-fc" @('-DSNAPPY_BUILD_TESTS=OFF', '-DSNAPPY_BUILD_BENCHMARKS=OFF', '-DSNAPPY_FUZZING_BUILD=OFF', '-DSNAPPY_REQUIRE_AVX=OFF', '-DSNAPPY_REQUIRE_AVX2=OFF')
     Copy-LibAlias @('snappy', 'libsnappy') 'snappy.lib'
     Write-Pc 'snappy' 'Snappy compression library' '1.2.1' '-L${libdir} -lsnappy -lstdc++' '-I${includedir}'
 }
 
 function build_libsamplerate {
     enter_src 'libsamplerate'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-fl" @('-DBUILD_SHARED_LIBS=NO', '-DBUILD_TESTING=NO', '-DLIBSAMPLERATE_EXAMPLES=OFF', '-DLIBSAMPLERATE_INSTALL=YES')
+    cm_fresh $s "${s}/build-fc" @('-DBUILD_SHARED_LIBS=NO', '-DBUILD_TESTING=NO', '-DLIBSAMPLERATE_EXAMPLES=OFF', '-DLIBSAMPLERATE_INSTALL=YES')
     Copy-LibAlias @('samplerate', 'libsamplerate') 'samplerate.lib'
     $pc = "${PREFIX}/lib/pkgconfig/samplerate.pc"
     if (!(Test-Path $pc)) { Write-Pc 'samplerate' 'libsamplerate sample rate converter' '0.2.2' '-L${libdir} -lsamplerate' '-I${includedir}' }
@@ -26,14 +26,14 @@ function build_soxr {
     $srcCm = "${s}/src/CMakeLists.txt"
     $t = (Get-Content -Raw $srcCm) -replace 'NOT WIN32', '1'
     [IO.File]::WriteAllText($srcCm, $t, [Text.UTF8Encoding]::new($false))
-    cm_fresh $s "${s}/build-fl" @('-DWITH_OPENMP=OFF', '-DBUILD_TESTS=OFF', '-DBUILD_EXAMPLES=OFF')
+    cm_fresh $s "${s}/build-fc" @('-DWITH_OPENMP=OFF', '-DBUILD_TESTS=OFF', '-DBUILD_EXAMPLES=OFF')
     Copy-LibAlias @('soxr', 'libsoxr') 'soxr.lib'
     Write-Pc 'soxr' 'libsoxr resampling library' '0.1.3' '-L${libdir} -lsoxr' '-I${includedir}'
 }
 
 function build_fftw3 {
     enter_src 'fftw3'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-fl" @('-DENABLE_THREADS=ON', '-DENABLE_OPENMP=OFF', '-DBUILD_TESTS=OFF', '-DENABLE_SSE2=ON', '-DENABLE_AVX2=OFF', '-DENABLE_AVX512=OFF')
+    cm_fresh $s "${s}/build-fc" @('-DENABLE_THREADS=ON', '-DENABLE_OPENMP=OFF', '-DBUILD_TESTS=OFF', '-DENABLE_SSE2=ON', '-DENABLE_AVX2=OFF', '-DENABLE_AVX512=OFF')
     Copy-LibAlias @('fftw3', 'libfftw3') 'fftw3.lib'
     Copy-LibAlias @('fftw3_threads', 'libfftw3_threads') 'fftw3_threads.lib'
     Write-Pc 'fftw3' 'FFTW3 FFT library' '3.3.10' '-L${libdir} -lfftw3_threads -lfftw3' '-I${includedir}'
@@ -43,7 +43,7 @@ function build_rubberband {
     enter_src 'rubberband'; $s = $script:SRC_DIR
     $rbMb = "${s}/meson.build"
     if (Test-Path $rbMb) { $t = [IO.File]::ReadAllText($rbMb).Replace('cpp_std=c++11', 'cpp_std=c++17'); [IO.File]::WriteAllText($rbMb, $t, [Text.UTF8Encoding]::new($false)) }
-    ms $s "${s}/build-fl" @('-Dfft=fftw', '-Dresampler=libsamplerate', '-Djni=disabled', '-Dcpp_std=c++17')
+    ms $s "${s}/build-fc" @('-Dfft=fftw', '-Dresampler=libsamplerate', '-Djni=disabled', '-Dcpp_std=c++17')
     Copy-LibAlias @('rubberband', 'librubberband') 'rubberband.lib'
     $pc = "${PREFIX}/lib/pkgconfig/rubberband.pc"
     if (!(Test-Path $pc)) { Write-Pc 'rubberband' 'Rubber Band Library' '4.0.0' '-L${libdir} -lrubberband -lstdc++' '-I${includedir}' }
@@ -51,7 +51,7 @@ function build_rubberband {
 
 function build_vidstab {
     enter_src 'vidstab'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-fl" @('-DUSE_OMP=OFF', "-DCMAKE_C_FLAGS=${env:COMMON_CFLAGS} -D_USE_MATH_DEFINES")
+    cm_fresh $s "${s}/build-fc" @('-DUSE_OMP=OFF', "-DCMAKE_C_FLAGS=${env:COMMON_CFLAGS} -D_USE_MATH_DEFINES")
     Copy-LibAlias @('vidstab', 'libvidstab') 'vidstab.lib'
     $pc = "${PREFIX}/lib/pkgconfig/vidstab.pc"
     if (!(Test-Path $pc)) { Write-Pc 'vidstab' 'vid.stab video stabilization' '1.1' '-L${libdir} -lvidstab' '-I${includedir}' }
@@ -59,7 +59,7 @@ function build_vidstab {
 
 function build_chromaprint {
     enter_src 'chromaprint'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-fl" @('-DBUILD_TOOLS=OFF', '-DBUILD_TESTS=OFF', '-DFFT_LIB=kissfft', "-DKISSFFT_SOURCE_DIR=${s}/src/3rdparty/kissfft")
+    cm_fresh $s "${s}/build-fc" @('-DBUILD_TOOLS=OFF', '-DBUILD_TESTS=OFF', '-DFFT_LIB=kissfft', "-DKISSFFT_SOURCE_DIR=${s}/src/3rdparty/kissfft")
     Copy-LibAlias @('chromaprint', 'libchromaprint') 'chromaprint.lib'
     $pc = "${PREFIX}/lib/pkgconfig/libchromaprint.pc"
     Write-Pc 'libchromaprint' 'Chromaprint audio fingerprinting' '1.6.2' '-L${libdir} -lchromaprint -lstdc++' '-I${includedir} -DCHROMAPRINT_NODLL'
@@ -69,13 +69,13 @@ function build_zimg {
     enter_src 'zimg'; $s = $script:SRC_DIR
     $cpp = "${s}/src/zimg/api/zimg.cpp"
     if (!(has '#include <exception>' $cpp)) { Set-Content $cpp -Value ("#include <exception>`n" + (Get-Content -Raw $cpp)) -NoNewline -Encoding utf8 }
-    at $s 'build-fl' @("--prefix=${PREFIX}", '--disable-dependency-tracking', '--disable-shared', '--enable-static') -Autoreconf
+    at $s 'build-fc' @("--prefix=${PREFIX}", '--disable-dependency-tracking', '--disable-shared', '--enable-static') -Autoreconf
     Copy-LibAlias @('zimg', 'libzimg') 'zimg.lib'
 }
 
 function build_zmq {
     enter_src 'zmq'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-fl" @('-DBUILD_SHARED=OFF', '-DBUILD_STATIC=ON', '-DBUILD_TESTS=OFF', '-DENABLE_INTRINSICS=ON', '-DENABLE_DRAFTS=OFF', '-DWITH_TLS=OFF', '-DWITH_DOCS=OFF', '-DENABLE_CPACK=OFF', '-DENABLE_NO_EXPORT=ON')
+    cm_fresh $s "${s}/build-fc" @('-DBUILD_SHARED=OFF', '-DBUILD_STATIC=ON', '-DBUILD_TESTS=OFF', '-DENABLE_INTRINSICS=ON', '-DENABLE_DRAFTS=OFF', '-DWITH_TLS=OFF', '-DWITH_DOCS=OFF', '-DENABLE_CPACK=OFF', '-DENABLE_NO_EXPORT=ON')
     Copy-LibAlias @('libzmq', 'zmq') 'libzmq.lib'
     Copy-LibAlias @('libzmq', 'zmq') 'zmq.lib'
     Write-Pc 'libzmq' 'ZeroMQ messaging library' '4.3.5' '-L${libdir} -lzmq -lws2_32 -liphlpapi -ladvapi32 -lstdc++' '-I${includedir} -DZMQ_NO_EXPORT -DZMQ_STATIC'
@@ -85,7 +85,7 @@ function build_libssh {
     enter_src 'libssh'; $s = $script:SRC_DIR
     $env:CFLAGS = "${env:COMMON_CFLAGS} -Dmd5=libssh_md5"
     try {
-        cm_fresh $s "${s}/build-fl" @('-DHAVE_STRNDUP=OFF', '-DWITH_EXAMPLES=OFF', '-DWITH_SERVER=OFF', '-DWITH_SFTP=ON', '-DWITH_ZLIB=ON', '-DWITH_GSSAPI=OFF')
+        cm_fresh $s "${s}/build-fc" @('-DHAVE_STRNDUP=OFF', '-DWITH_EXAMPLES=OFF', '-DWITH_SERVER=OFF', '-DWITH_SFTP=ON', '-DWITH_ZLIB=ON', '-DWITH_GSSAPI=OFF')
     } finally { $env:CFLAGS = $env:COMMON_CFLAGS }
     Copy-LibAlias @('ssh', 'libssh') 'ssh.lib'
     $ver = '0.11.0'
@@ -98,7 +98,7 @@ function build_libssh {
 
 function build_srt {
     enter_src 'srt'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-fl" @('-DENABLE_SHARED=OFF', '-DENABLE_STATIC=ON', '-DENABLE_CXX_DEPS=OFF', '-DUSE_STATIC_LIBSTDCXX=OFF', '-DENABLE_ENCRYPTION=ON', '-DENABLE_APPS=OFF')
+    cm_fresh $s "${s}/build-fc" @('-DENABLE_SHARED=OFF', '-DENABLE_STATIC=ON', '-DENABLE_CXX_DEPS=OFF', '-DUSE_STATIC_LIBSTDCXX=OFF', '-DENABLE_ENCRYPTION=ON', '-DENABLE_APPS=OFF')
     Copy-LibAlias @('srt', 'libsrt') 'srt.lib'
     $pc = "${PREFIX}/lib/pkgconfig/srt.pc"
     if (Test-Path $pc) {
@@ -123,7 +123,7 @@ function build_mbedtls {
         $tc = [IO.File]::ReadAllText($tcm).Replace('set(COMPILER_ID ${CMAKE_C_SIMULATE_ID})', 'set(COMPILER_ID Clang)')
         [IO.File]::WriteAllText($tcm, $tc, [Text.UTF8Encoding]::new($false))
     }
-    cm_fresh $s "${s}/build-fl" @('-DMBEDTLS_FATAL_WARNINGS=OFF', '-DTF_PSA_CRYPTO_FATAL_WARNINGS=OFF', '-DENABLE_PROGRAMS=OFF', '-DENABLE_TESTING=OFF', '-DGEN_FILES=ON', '-DUSE_STATIC_MBEDTLS_LIBRARY=ON', '-DUSE_SHARED_MBEDTLS_LIBRARY=OFF', '-DINSTALL_MBEDTLS_HEADERS=ON')
+    cm_fresh $s "${s}/build-fc" @('-DMBEDTLS_FATAL_WARNINGS=OFF', '-DTF_PSA_CRYPTO_FATAL_WARNINGS=OFF', '-DENABLE_PROGRAMS=OFF', '-DENABLE_TESTING=OFF', '-DGEN_FILES=ON', '-DUSE_STATIC_MBEDTLS_LIBRARY=ON', '-DUSE_SHARED_MBEDTLS_LIBRARY=OFF', '-DINSTALL_MBEDTLS_HEADERS=ON')
     $p = "${PREFIX}/lib/pkgconfig/mbedcrypto.pc"
     if (Test-Path $p) {
         $t = (Get-Content -Raw $p).TrimEnd() + "`nLibs.private: -lws2_32 -lbcrypt -lwinmm -lgdi32`n"
@@ -133,7 +133,7 @@ function build_mbedtls {
 
 function build_librist {
     enter_src 'librist'; $s = $script:SRC_DIR
-    ms $s "${s}/build-fl" @('-Duse_mbedtls=true', '-Dbuiltin_mbedtls=false', '-Dbuilt_tools=false', '-Dtest=false', '-Dfallback_builtin=true')
+    ms $s "${s}/build-fc" @('-Duse_mbedtls=true', '-Dbuiltin_mbedtls=false', '-Dbuilt_tools=false', '-Dtest=false', '-Dfallback_builtin=true')
     $pc = "${PREFIX}/lib/pkgconfig/librist.pc"
     if (Test-Path $pc) {
         $t = (Get-Content -Raw $pc).TrimEnd() + "`nRequires: mbedcrypto`n"
@@ -145,7 +145,7 @@ function build_librist {
 
 function build_nghttp2 {
     enter_src 'nghttp2'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-fl" @('-DBUILD_SHARED_LIBS=OFF', '-DBUILD_STATIC_LIBS=ON', '-DENABLE_LIB_ONLY=ON', '-DENABLE_DOC=OFF', '-DBUILD_TESTING=OFF')
+    cm_fresh $s "${s}/build-fc" @('-DBUILD_SHARED_LIBS=OFF', '-DBUILD_STATIC_LIBS=ON', '-DENABLE_LIB_ONLY=ON', '-DENABLE_DOC=OFF', '-DBUILD_TESTING=OFF')
     Copy-LibAlias @('nghttp2', 'libnghttp2') 'nghttp2.lib'
     $pc = "${PREFIX}/lib/pkgconfig/libnghttp2.pc"
     if (Test-Path $pc) {
@@ -157,7 +157,7 @@ function build_nghttp2 {
 
 function build_nghttp3 {
     enter_src 'nghttp3'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-fl" @('-DENABLE_SHARED_LIB=OFF', '-DENABLE_STATIC_LIB=ON', '-DENABLE_LIB_ONLY=ON', '-DBUILD_TESTING=OFF')
+    cm_fresh $s "${s}/build-fc" @('-DENABLE_SHARED_LIB=OFF', '-DENABLE_STATIC_LIB=ON', '-DENABLE_LIB_ONLY=ON', '-DBUILD_TESTING=OFF')
     Copy-LibAlias @('nghttp3', 'libnghttp3') 'nghttp3.lib'
     $pc = "${PREFIX}/lib/pkgconfig/libnghttp3.pc"
     if (Test-Path $pc) {
@@ -169,7 +169,7 @@ function build_nghttp3 {
 
 function build_ngtcp2 {
     enter_src 'ngtcp2'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-fl" @('-DENABLE_SHARED_LIB=OFF', '-DENABLE_STATIC_LIB=ON', '-DENABLE_LIB_ONLY=ON', '-DBUILD_TESTING=OFF', '-DENABLE_OPENSSL=ON', '-DHAVE_SSL_SET_QUIC_TLS_CBS=ON')
+    cm_fresh $s "${s}/build-fc" @('-DENABLE_SHARED_LIB=OFF', '-DENABLE_STATIC_LIB=ON', '-DENABLE_LIB_ONLY=ON', '-DBUILD_TESTING=OFF', '-DENABLE_OPENSSL=ON', '-DHAVE_SSL_SET_QUIC_TLS_CBS=ON')
     Copy-LibAlias @('ngtcp2', 'libngtcp2') 'ngtcp2.lib'
     $pc = "${PREFIX}/lib/pkgconfig/libngtcp2.pc"
     if (Test-Path $pc) {
@@ -187,13 +187,13 @@ function build_libpsl {
     enter_src 'libpsl'; $s = $script:SRC_DIR
     New-Item -ItemType Directory -Force "${s}/list" | Out-Null
     Copy-Item "${SRC}/psl-list/public_suffix_list.dat" "${s}/list/public_suffix_list.dat" -Force
-    ms $s "${s}/build-fl" @('-Druntime=no', '-Dbuiltin=true', '-Dtests=false', '-Ddocs=false')
+    ms $s "${s}/build-fc" @('-Druntime=no', '-Dbuiltin=true', '-Dtests=false', '-Ddocs=false')
     Copy-LibAlias @('psl', 'libpsl') 'psl.lib'
 }
 
 function build_libcurl {
     enter_src 'libcurl'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-fl" @(
+    cm_fresh $s "${s}/build-fc" @(
         '-DBUILD_CURL_EXE=OFF', '-DBUILD_LIBCURL_DOCS=OFF', '-DBUILD_MISC_DOCS=OFF', '-DBUILD_TESTING=OFF', '-DENABLE_CURL_MANUAL=OFF',
         '-DENABLE_ARES=OFF', '-DENABLE_THREADED_RESOLVER=ON', '-DCURL_USE_PKGCONFIG=ON',
         '-DCURL_USE_OPENSSL=ON', '-DOPENSSL_USE_STATIC_LIBS=ON', '-DCURL_ZLIB=ON', '-DCURL_BROTLI=ON', '-DCURL_ZSTD=ON',
@@ -218,7 +218,7 @@ function build_libcurl {
 
 function build_whisper {
     enter_src 'whisper'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-fl" @(
+    cm_fresh $s "${s}/build-fc" @(
         '-DWHISPER_BUILD_TESTS=OFF', '-DWHISPER_BUILD_EXAMPLES=OFF', '-DWHISPER_BUILD_SERVER=OFF',
         '-DWHISPER_USE_SYSTEM_GGML=OFF', '-DGGML_CCACHE=OFF', '-DGGML_OPENMP=OFF',
         '-DGGML_VULKAN=OFF', '-DGGML_OPENCL=ON',
@@ -234,12 +234,12 @@ function build_whisper {
 function build_lcms2 {
     enter_src 'lcms2'; $s = $script:SRC_DIR
     # lcms2 plugins require pthreads; ffmpeg links only core lcms2
-    ms $s "${s}/build-fl" @('-Dutils=false', '-Dfastfloat=false', '-Dthreaded=false', '-Dtests=disabled', '-Djpeg=disabled', '-Dtiff=disabled', '-Dversionedlibs=false')
+    ms $s "${s}/build-fc" @('-Dutils=false', '-Dfastfloat=false', '-Dthreaded=false', '-Dtests=disabled', '-Djpeg=disabled', '-Dtiff=disabled', '-Dversionedlibs=false')
 }
 
 function build_libjxl {
     enter_src 'libjxl'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-fl" @(
+    cm_fresh $s "${s}/build-fc" @(
         '-DCMAKE_POSITION_INDEPENDENT_CODE=ON', '-DJPEGXL_ENABLE_SKCMS=OFF', '-DJPEGXL_FORCE_SYSTEM_LCMS2=ON',
         '-DJPEGXL_STATIC=OFF', '-DJPEGXL_ENABLE_TOOLS=OFF', '-DJPEGXL_ENABLE_VIEWERS=OFF', '-DJPEGXL_EMSCRIPTEN=OFF',
         '-DJPEGXL_ENABLE_DOXYGEN=OFF', '-DJPEGXL_ENABLE_JPEGLI=OFF', '-DBUILD_TESTING=OFF', '-DJPEGXL_ENABLE_EXAMPLES=OFF',
@@ -265,7 +265,7 @@ function build_opencl {
     Copy-Item "${hd}/CL/*" "${PREFIX}/include/CL" -Recurse -Force
     # ffmpeg hwcontext_opencl.h includes <OpenCL/cl.h> on win32
     Copy-Item "${hd}/CL/*" "${PREFIX}/include/OpenCL" -Recurse -Force
-    cm_fresh $ld "${ld}/build-fl" @("-DOPENCL_ICD_LOADER_HEADERS_DIR=${PREFIX}/include", '-DOPENCL_ICD_LOADER_BUILD_SHARED_LIBS=OFF', '-DOPENCL_ICD_LOADER_DISABLE_OPENCLON12=ON', '-DOPENCL_ICD_LOADER_PIC=ON', '-DOPENCL_ICD_LOADER_BUILD_TESTING=OFF', '-DBUILD_TESTING=OFF')
+    cm_fresh $ld "${ld}/build-fc" @("-DOPENCL_ICD_LOADER_HEADERS_DIR=${PREFIX}/include", '-DOPENCL_ICD_LOADER_BUILD_SHARED_LIBS=OFF', '-DOPENCL_ICD_LOADER_DISABLE_OPENCLON12=ON', '-DOPENCL_ICD_LOADER_PIC=ON', '-DOPENCL_ICD_LOADER_BUILD_TESTING=OFF', '-DBUILD_TESTING=OFF')
     Copy-LibAlias @('OpenCL', 'libOpenCL') 'OpenCL.lib'
 
     Write-Pc 'OpenCL' 'OpenCL ICD Loader' '9999' '-L${libdir} -lOpenCL -lole32 -lshlwapi -lcfgmgr32 -ladvapi32' '-I${includedir}'
@@ -273,7 +273,7 @@ function build_opencl {
 
 function build_openjpeg {
     enter_src 'openjpeg'; $s = $script:SRC_DIR
-    cm_fresh $s "${s}/build-fl" @('-DBUILD_PKGCONFIG_FILES=ON', '-DBUILD_CODEC=OFF', '-DWITH_ASTYLE=OFF', '-DBUILD_TESTING=OFF', '-DBUILD_THIRDPARTY=OFF')
+    cm_fresh $s "${s}/build-fc" @('-DBUILD_PKGCONFIG_FILES=ON', '-DBUILD_CODEC=OFF', '-DWITH_ASTYLE=OFF', '-DBUILD_TESTING=OFF', '-DBUILD_THIRDPARTY=OFF')
     Copy-LibAlias @('openjp2', 'libopenjp2', 'openjp2_static') 'openjp2.lib'
     $pc = "${PREFIX}/lib/pkgconfig/libopenjp2.pc"
     $opjInc = '-I${includedir}'

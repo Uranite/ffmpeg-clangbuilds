@@ -99,9 +99,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: .build/cache/dl
-          key: fl-src-${{ matrix.variant }}-${{ matrix.branch }}-v1-${{ hashFiles('build/deps.psd1', 'build/*.ps1') }}
+          key: fc-src-${{ matrix.variant }}-${{ matrix.branch }}-v1-${{ hashFiles('build/deps.psd1', 'build/*.ps1') }}
           restore-keys: |
-            fl-src-${{ matrix.variant }}-${{ matrix.branch }}-v1-
+            fc-src-${{ matrix.variant }}-${{ matrix.branch }}-v1-
 
       - name: Compute slug
         id: slug
@@ -132,7 +132,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v7
         with:
-          name: fl-artifact-${{ steps.slug.outputs.name }}
+          name: fc-artifact-${{ steps.slug.outputs.name }}
           overwrite: true
           path: |
             .build/artifacts/*.7z
@@ -151,7 +151,7 @@ jobs:
       - name: Download all packages
         uses: actions/download-artifact@v8
         with:
-          pattern: fl-artifact-*
+          pattern: fc-artifact-*
           path: .build/artifacts
           merge-multiple: true
 

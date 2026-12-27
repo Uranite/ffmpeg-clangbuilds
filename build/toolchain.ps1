@@ -236,13 +236,13 @@ function install_deps {
     $script:PERL_EXE = find_perl
 
     stage msvc {
-        curl -fsSL https://aka.ms/vs/17/release/channel -o "${CACHE}/fl_vs_channel"
+        curl -fsSL https://aka.ms/vs/17/release/channel -o "${CACHE}/fc_vs_channel"
         if ($LASTEXITCODE) { throw "VS channel manifest download failed" }
-        $url = ((Get-Content -Raw "${CACHE}/fl_vs_channel" | ConvertFrom-Json -AsHashtable).channelItems | Where-Object id -EQ 'Microsoft.VisualStudio.Manifests.VisualStudio').payloads[0].url
-        curl -fsSL $url -o "${CACHE}/fl_vs_manifest"
+        $url = ((Get-Content -Raw "${CACHE}/fc_vs_channel" | ConvertFrom-Json -AsHashtable).channelItems | Where-Object id -EQ 'Microsoft.VisualStudio.Manifests.VisualStudio').payloads[0].url
+        curl -fsSL $url -o "${CACHE}/fc_vs_manifest"
         if ($LASTEXITCODE) { throw "VS package manifest download failed" }
-        $script:VSPKGS = (Get-Content -Raw "${CACHE}/fl_vs_manifest" | ConvertFrom-Json -AsHashtable).packages
-        Remove-Item "${CACHE}/fl_vs_channel"
+        $script:VSPKGS = (Get-Content -Raw "${CACHE}/fc_vs_manifest" | ConvertFrom-Json -AsHashtable).packages
+        Remove-Item "${CACHE}/fc_vs_channel"
         @(($script:VSPKGS | Where-Object id -EQ 'Microsoft.VisualCpp.CRT.Headers').dependencies.Keys)[0] -replace '^Microsoft\.VC\.|\.CRT.*'
     } {
         param($d, $ver)
@@ -306,7 +306,7 @@ function install_rust {
 
 function setup_msys {
     get_git_usr | Out-Null
-    $needSetup = $script:UPDATE -or !(Test-Path "${MSYS}/usr/bin/make.exe") -or !(Test-Path "${MSYS}/usr/bin/autoreconf") -or (Test-Path "${MSYS}/usr/share/aclocal/.fl_oldfstab") -or !(Test-Path "${MSYS}/etc/fstab.good")
+    $needSetup = $script:UPDATE -or !(Test-Path "${MSYS}/usr/bin/make.exe") -or !(Test-Path "${MSYS}/usr/bin/autoreconf") -or (Test-Path "${MSYS}/usr/share/aclocal/.fc_oldfstab") -or !(Test-Path "${MSYS}/etc/fstab.good")
     if ($needSetup) {
         loginf b 'Staging clean MSYS host shell (no mingw, no MSYS2 installation)'
         Remove-Item -Recurse -Force -ErrorAction Ignore "$MSYS.part"

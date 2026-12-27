@@ -43,12 +43,12 @@ if ($changed -and !$DryRun) {
 }
 
 if ($Validate -and $changed -and !$DryRun) {
-    $tmp = Join-Path $env:TEMP "fl-svtav1-$commitSha"
+    $tmp = Join-Path $env:TEMP "fc-svtav1-$commitSha"
     Remove-Item -Recurse -Force -ErrorAction Ignore $tmp
     git clone --depth 1 $repo $tmp
     git -C $tmp fetch --depth 1 origin $commitSha
     git -C $tmp checkout --detach $commitSha
-    $bdir = Join-Path $tmp 'build-fl-validate'
+    $bdir = Join-Path $tmp 'build-fc-validate'
     cmake -S $tmp -B $bdir -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF -DBUILD_APPS=OFF -DSVT_AV1_LTO=OFF
     if ($LASTEXITCODE) { throw 'Validation configure failed' }
     cmake --build $bdir
