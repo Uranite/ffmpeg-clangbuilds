@@ -38,7 +38,7 @@ See `build/deps.psd1` for the complete list of pinned dependencies, and `patches
 ./build/build.ps1 --variant gpl --branch master
 ```
 
-Archives (`.7z`, plus `*.manifest.json` and `checksums.sha256`) are written to `.build/artifacts/`. All intermediate build folders (`opt/`, `src/`, `prefix/`, `cache/`, etc.) live inside `.build/` so the repository root stays clean.
+Archives (`.7z`, plus `*.manifest.json` and `checksums.sha256`) are written to `.build/artifacts/`.
 
 ### Common Options
 
