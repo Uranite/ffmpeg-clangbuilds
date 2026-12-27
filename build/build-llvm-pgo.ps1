@@ -136,17 +136,26 @@ function Copy-ToolchainExtras($buildDir, $toDir) {
     foreach ($dll in Get-ChildItem "${buildDir}/bin" -Filter '*.dll' -File -ErrorAction Ignore) {
         Copy-Item -Force $dll.FullName "${toDir}/bin"
     }
-    if (Test-Path "${buildDir}/lib/clang") {
-        New-Item -ItemType Directory -Force "${toDir}/lib" | Out-Null
-        Copy-Item -Recurse -Force "${buildDir}/lib/clang" "${toDir}/lib/"
-    }
-    $sRtDir = (Get-ChildItem "${toDir}/lib/clang" -Directory -ErrorAction Ignore | Sort-Object Name -Descending | Select-Object -First 1).FullName
-    if ($sRtDir) {
-        New-Item -ItemType Directory -Force "${sRtDir}/lib/windows" | Out-Null
-        foreach ($rt in 'clang_rt.builtins-x86_64.lib', 'clang_rt.profile-x86_64.lib') {
-            $rtFile = Join-Path $rtLibDir $rt
-            if (Test-Path $rtFile -and !(Test-Path "${sRtDir}/lib/windows/$rt")) {
-                Copy-Item -Force $rtFile "${sRtDir}/lib/windows"
+    foreach ($destRoot in @($buildDir, $toDir)) {
+        if ((Test-Path "${buildDir}/lib/clang") -and ($destRoot -ne $buildDir)) {
+            New-Item -ItemType Directory -Force "${destRoot}/lib" | Out-Null
+            Copy-Item -Recurse -Force "${buildDir}/lib/clang" "${destRoot}/lib/"
+        }
+        $sRtDir = (Get-ChildItem "${destRoot}/lib/clang" -Directory -ErrorAction Ignore | Sort-Object Name -Descending | Select-Object -First 1).FullName
+        if ($sRtDir) {
+            $winDir = "${sRtDir}/lib/windows"
+            $gnuDir = "${sRtDir}/lib/x86_64-pc-windows-msvc"
+            New-Item -ItemType Directory -Force $winDir, $gnuDir | Out-Null
+            $rtPairs = @(
+                @('clang_rt.builtins-x86_64.lib', 'clang_rt.builtins.lib'),
+                @('clang_rt.profile-x86_64.lib', 'clang_rt.profile.lib')
+            )
+            foreach ($pair in $rtPairs) {
+                $rtFile = Join-Path $rtLibDir $pair[0]
+                if (Test-Path $rtFile) {
+                    if (!(Test-Path "$winDir/$($pair[0])")) { Copy-Item -Force $rtFile "$winDir/$($pair[0])" }
+                    if (!(Test-Path "$gnuDir/$($pair[1])")) { Copy-Item -Force $rtFile "$gnuDir/$($pair[1])" }
+                }
             }
         }
     }
@@ -188,7 +197,7 @@ $stage2Flags = $commonProf + @(
     "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static",
     "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -fms-runtime-lib=static"
 )
-Invoke-CMakeBuild 'stage2' $s2Dir $stage2Flags @('clang', 'lld', 'opt', 'llvm-readobj', 'llvm-lib')
+Invoke-CMakeBuild 'stage2' $s2Dir $stage2Flags @('clang', 'lld', 'opt', 'llvm-readobj', 'llvm-lib', 'llvm-ar', 'llvm-ranlib', 'llvm-nm', 'llvm-rc', 'llvm-strip', 'llvm-strings', 'llvm-objdump', 'llvm-objcopy', 'llvm-dlltool', 'llvm-mt')
 
 $s2Inst = "${WorkDir}/out-stage2"
 Copy-ToolchainExtras $s2Dir "${s2Inst}"
@@ -209,8 +218,8 @@ foreach ($item in Get-ChildItem "${OPT}" -Directory -ErrorAction Ignore | Where-
         cmd /c mklink /J "$($dst.Replace('/', '\'))" "$($item.FullName)" | Out-Null
     }
 }
-# copy shim and msys from host (or let build.ps1 stage msys via junction to opt)
-foreach ($d in 'msys', 'shim') {
+# msys junctioned from host to reuse staged host shell; shim is created per-root so training wrappers point at trainLlvm
+foreach ($d in 'msys') {
     if (Test-Path "${Root}/${d}" -and !(Test-Path "${trainRoot}/${d}")) {
         cmd /c mklink /J "${trainRoot}\${d}" "$("${Root}/${d}".Replace('/', '\'))" | Out-Null
     }
