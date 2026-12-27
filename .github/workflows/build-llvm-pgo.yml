@@ -132,7 +132,7 @@ jobs:
           gh release create "$TAG" \
             --target "$GITHUB_SHA" \
             --title "LLVM ${VER} PGO Toolchain (Windows x64, MSVC CRT)" \
-            --notes "IR profile-guided optimized LLVM ${VER} (\`clang\`, \`clang++\`, \`lld-link\` and LLVM binutils) compiled natively on Windows against the Microsoft MSVC static CRT (\`/MT\`). Trained on full native project builds (all dependencies plus FFmpeg) and includes compiler-rt libraries so it works with \`build.ps1 --llvm <dir>\`." \
+            --notes "Extract and pass the toolchain folder to \`build.ps1\` via \`--llvm <dir>\`." \
             *
 
       - name: Update floating llvm-pgo-latest release
@@ -140,6 +140,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VER: ${{ needs.check-update.outputs.version }}
         run: |
           set -euo pipefail
           mkdir -p rel-latest && cd rel-latest
@@ -148,5 +149,5 @@ jobs:
           gh release create llvm-pgo-latest \
             --target "$GITHUB_SHA" \
             --title "Latest PGO LLVM Toolchain (Windows x64, MSVC CRT)" \
-            --notes "Latest auto-checked PGO LLVM toolchain (rebuilt when a new LLVM release is detected). Pass the extracted folder to \`build.ps1 --llvm <dir>\`." \
+            --notes "LLVM ${VER}. Extract and pass the toolchain folder to \`build.ps1\` via \`--llvm <dir>\`." \
             *
