@@ -516,11 +516,7 @@ function package_ffmpeg {
     $sevenZip = get_7z_exe
     Push-Location "${ROOT}/pkgroot"
     try {
-        & $sevenZip a -mx9 -m0=LZMA2 -mmt=on "$outFile" $buildName | Out-Host
-        if ($LASTEXITCODE) {
-            # 7zr standalone supports LZMA2 with default threads (no -mmt on older 7zr builds)
-            & $sevenZip a -mx9 -m0=LZMA2 "$outFile" $buildName | Out-Host
-        }
+        & $sevenZip a -mx9 -m0=LZMA:d=128m -ms=on -mmt=2 "$outFile" $buildName | Out-Host
         if ($LASTEXITCODE -or !(Test-Path $outFile)) { throw "7z archive creation failed ($LASTEXITCODE)" }
     } finally { Pop-Location }
 

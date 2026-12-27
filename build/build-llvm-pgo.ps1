@@ -305,8 +305,7 @@ if (!$SkipPackage) {
     }
     Push-Location "${WorkDir}/pkg"
     try {
-        & $sevenZip a -mx7 -m0=LZMA2 -mmt=on "${artDir}/${pkgName}.7z" $pkgName | Out-Host
-        if ($LASTEXITCODE) { & $sevenZip a -mx7 -m0=LZMA2 "${artDir}/${pkgName}.7z" $pkgName | Out-Host }
+        & $sevenZip a -mx9 -m0=LZMA:d=128m -ms=on -mmt=2 "${artDir}/${pkgName}.7z" $pkgName | Out-Host
         if ($LASTEXITCODE -or !(Test-Path "${artDir}/${pkgName}.7z")) { throw "7z archive creation failed" }
     } finally { Pop-Location }
     $sums = @(Get-FileHash "${artDir}/${pkgName}.7z" -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLowerInvariant())  $(Split-Path -Leaf $_.Path)" })
