@@ -239,13 +239,11 @@ $trainLlvm = "${WorkDir}/train-llvm"
 if (Test-Path $trainLlvm) { Remove-Item -Recurse -Force $trainLlvm }
 Copy-Item -Recurse -Force "${s2Inst}" $trainLlvm
 
-# run a set of representative native C/C++/ASM dependency builds using the instrumented compiler
-$trainDeps = @('zlib', 'brotli', 'ogg', 'opus', 'dav1d', 'vorbis', 'mp3lame', 'theora', 'fribidi', 'unibreak', 'libpng')
 $env:PATH = "${LLVM0}/bin;${OPT}/cmake/bin;${OPT}/ninja;${OPT}/python;${OPT}/nasm;" + $env:PATH
 $env:LLVM_PROFILE_FILE = "${profDir}/train_%p_%m.profraw"
-log "Training PGO on native project dependency builds: $($trainDeps -join ', ')"
-& pwsh -NoProfile -ExecutionPolicy Bypass -File "${Root}/build/build.ps1" --root $trainRoot --llvm $trainLlvm --only ($trainDeps -join ',') --deps-only --jobs 2 --inner $([Math]::Max(2, [int]($Jobs / 2)))
-if ($LASTEXITCODE) { throw "instrumented training dependency build failed ($LASTEXITCODE)" }
+log "Training PGO on full native project dependency and FFmpeg builds"
+& pwsh -NoProfile -ExecutionPolicy Bypass -File "${Root}/build/build.ps1" --root $trainRoot --llvm $trainLlvm --jobs 2 --inner $([Math]::Max(2, [int]($Jobs / 2))) --no-native
+if ($LASTEXITCODE) { throw "instrumented full training build failed ($LASTEXITCODE)" }
 Remove-Item Env:LLVM_PROFILE_FILE -ErrorAction Ignore
 
 $rawFiles = @(Get-ChildItem -Path $profDir -Filter '*.profraw' -File -ErrorAction Ignore | ForEach-Object FullName)

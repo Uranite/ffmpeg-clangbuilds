@@ -46,7 +46,7 @@ jobs:
           TAG="$(gh api 'repos/llvm/llvm-project/releases?per_page=30' --jq '[.[] | select(.draft == false and .prerelease == false and (.tag_name | startswith("llvmorg-")))] | .[0].tag_name')"
           VER="${TAG#llvmorg-}"
 
-          DEPS_HASH="$(sha256sum build/deps.psd1 build/dag.ps1 build/deps-core.ps1 build/deps-codecs.ps1 build/deps-media.ps1 build/deps-hw-media.ps1 | sha256sum | cut -d' ' -f1)"
+          DEPS_HASH="$(sha256sum build/deps.psd1 build/dag.ps1 build/build.ps1 build/toolchain.ps1 build/deps-core.ps1 build/deps-codecs.ps1 build/deps-media.ps1 build/deps-hw-media.ps1 build/build-llvm-pgo.ps1 | sha256sum | cut -d' ' -f1)"
 
           echo "Latest LLVM release: $VER"
           echo "Dependency/build hash: $DEPS_HASH"
@@ -88,7 +88,7 @@ jobs:
     needs: check-update
     if: needs.check-update.outputs.should_build == 'true'
     runs-on: windows-latest
-    timeout-minutes: 350
+    timeout-minutes: 360
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -141,7 +141,7 @@ jobs:
           gh release create "$TAG" \
             --target "$GITHUB_SHA" \
             --title "LLVM ${VER} PGO Toolchain (Windows x64, MSVC CRT)" \
-            --notes "IR profile-guided optimized LLVM ${VER} (\`clang\`, \`clang++\`, \`lld-link\` and LLVM binutils) compiled natively on Windows against the Microsoft MSVC static CRT (\`/MT\`). Trained on native project dependency builds and includes compiler-rt libraries so it works with \`build.ps1 --llvm <dir>\`." \
+            --notes "IR profile-guided optimized LLVM ${VER} (\`clang\`, \`clang++\`, \`lld-link\` and LLVM binutils) compiled natively on Windows against the Microsoft MSVC static CRT (\`/MT\`). Trained on full native project builds (all dependencies plus FFmpeg) and includes compiler-rt libraries so it works with \`build.ps1 --llvm <dir>\`." \
             *
 
       - name: Update floating llvm-pgo-latest release
