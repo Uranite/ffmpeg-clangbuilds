@@ -168,6 +168,10 @@ function build_lcevcdec {
 function build_x264 {
     enter_src 'x264'; $s = $script:SRC_DIR
     Clear-GnuWl "${s}/configure"
+    $cfgPath = "${s}/configure"
+    $cfgTxt = [IO.File]::ReadAllText($cfgPath)
+    $cfgNew = $cfgTxt -replace 'if cc_check .* -mpreferred-stack-boundary=6 ; then[\s\S]*?elif \[ \$stack_alignment -lt 16 \] ; then', 'if [ $stack_alignment -lt 16 ] ; then'
+    if ($cfgNew -ne $cfgTxt) { [IO.File]::WriteAllText($cfgPath, $cfgNew, [Text.UTF8Encoding]::new($false)) }
     Get-ChildItem $s -Recurse -Include '*.o', 'libx264.a' -File -ErrorAction Ignore | Remove-Item -Force -ErrorAction Ignore
     at $s '' @("--prefix=${PREFIX}", '--disable-dependency-tracking', '--disable-cli', '--enable-static', '--disable-opencl', '--disable-lavf', '--disable-swscale')
     Copy-LibAlias @('libx264', 'x264') 'x264.lib'
