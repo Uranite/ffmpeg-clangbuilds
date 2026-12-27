@@ -24,7 +24,8 @@ if (!$Jobs -or $Jobs -lt 1) { $Jobs = [int]$env:NUMBER_OF_PROCESSORS }
 function log($msg) { Write-Host "[$(Get-Date -Format 'HH:mm:ss')] $msg" -ForegroundColor Cyan }
 
 if (!$Version) {
-    $tag = (curl.exe -fsSL https://api.github.com/repos/llvm/llvm-project/releases/latest | ConvertFrom-Json).tag_name
+    $rels = curl.exe -fsSL 'https://api.github.com/repos/llvm/llvm-project/releases?per_page=30' | ConvertFrom-Json
+    $tag = ($rels | Where-Object { !$_.draft -and $_.tag_name -like 'llvmorg-*' } | Select-Object -First 1).tag_name
     if (!$tag -or $tag -notmatch '^llvmorg-') { throw "could not resolve latest llvmorg release tag" }
     $Version = $tag -replace '^llvmorg-', ''
 }

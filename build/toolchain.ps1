@@ -27,24 +27,31 @@ $script:MSYS_PKGS = @(
 function latest($name) {
     $url, $null, $null, $fixed = $script:TOOLS[$name]
     if ($fixed) { return $fixed }
+    $verPat = if ($name -eq 'llvm') { '(\d+(?:\.\d+)+(?:-[0-9A-Za-z.]+)?)' } else { '(\d+(?:\.\d+)+)' }
     $list = switch -Regex ($url) {
         'github\.com/([^/]+/[^/]+)/releases/download/([^/]+)/' {
             $repo = "https://github.com/$($Matches[1])/releases"
-            $tag = [regex]::Escape($Matches[2]).Replace('\{0}', '(\d+(?:\.\d+)+)')
+            $tag = [regex]::Escape($Matches[2]).Replace('\{0}', $verPat)
             $body = (curl -fsSL "$repo/latest" 2>$null) + "`n" + (curl -fsSL "${repo}.atom" 2>$null)
             [regex]::Matches($body, "/releases/tag/${tag}(?=[`"\s])").ForEach{ $_.Groups[1].Value }
         }
         'nasm\.us' { [regex]::Matches("$(curl -fsSL ($url -replace '\{0}/.*'))", 'href="(\d+(?:\.\d+)+)/"').ForEach{ $_.Groups[1].Value } }
         'rust-lang\.org' { [regex]::Match("$(curl -fsSL https://static.rust-lang.org/rustup/release-stable.toml)", "(?<!-)version = '([\d.]+)'").Groups[1].Value }
     }
-    foreach ($v in $list | Sort-Object { [version]$_ } -Descending -Unique) {
+    $sorted = $list | Select-Object -Unique | Sort-Object -Descending @(
+        { [version]($_ -replace '-.*$', '') },
+        { if ($_ -match '-') { 0 } else { 1 } },
+        { if ($_ -match '-.*?(\d+)$') { [int]$Matches[1] } else { 0 } },
+        { $_ }
+    )
+    foreach ($v in $sorted) {
         & { $PSNativeCommandUseErrorActionPreference = $false; curl -fsIL ($url -f $v) > $null 2>&1 }
         if (!$LASTEXITCODE) { return $v }
     }
     if ($name -eq 'llvm') {
-        # llvm sometimes omits x86_64 windows archives on point releases
-        foreach ($tag in (curl -fsSL https://api.github.com/repos/llvm/llvm-project/tags?per_page=30 | ConvertFrom-Json).name) {
-            if ($tag -notmatch '^llvmorg-(\d+\.\d+\.\d+)$') { continue }
+        # llvm sometimes omits x86_64 windows archives on point/pre releases
+        foreach ($rel in (curl -fsSL 'https://api.github.com/repos/llvm/llvm-project/releases?per_page=30' | ConvertFrom-Json)) {
+            if ($rel.draft -or $rel.tag_name -notmatch '^llvmorg-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)$') { continue }
             $v = $Matches[1]
             & { $PSNativeCommandUseErrorActionPreference = $false; curl -fsIL ($url -f $v) > $null 2>&1 }
             if (!$LASTEXITCODE) { return $v }
