@@ -20,7 +20,7 @@ on:
         default: true
         required: false
       variant:
-        description: 'Build only one variant (empty = matrix of gpl, gpl-shared, lgpl, lgpl-shared, nonfree, nonfree-shared)'
+        description: 'Build only one variant (empty = matrix of gpl, gpl-shared, lgpl, lgpl-shared)'
         type: choice
         options:
           - ''
@@ -79,9 +79,7 @@ jobs:
               {"variant":"gpl","branch":"master"},
               {"variant":"gpl-shared","branch":"master"},
               {"variant":"lgpl","branch":"master"},
-              {"variant":"lgpl-shared","branch":"master"},
-              {"variant":"nonfree","branch":"master"},
-              {"variant":"nonfree-shared","branch":"master"}
+              {"variant":"lgpl-shared","branch":"master"}
             ]'
           fi
           echo "matrix=$mat" >> "$GITHUB_OUTPUT"
