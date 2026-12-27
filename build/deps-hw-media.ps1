@@ -353,18 +353,8 @@ function build_frei0r {
     $h = Get-ChildItem "${PREFIX}/include" -Recurse -Filter 'frei0r.h' -ErrorAction Ignore | Select-Object -First 1
     if (!$h) { $h = Get-ChildItem $s -Recurse -Filter 'frei0r.h' | Select-Object -First 1 }
     if ($h -and ([IO.Path]::GetFullPath($h.FullName) -ne [IO.Path]::GetFullPath("${PREFIX}/include/frei0r.h"))) { Copy-Item $h.FullName "${PREFIX}/include/frei0r.h" -Force }
-    $plug = Get-ChildItem "${s}/build-fl" -Recurse -Directory -Filter 'frei0r-1' -ErrorAction Ignore | Select-Object -First 1
-    $dst = "${ROOT}/plugins/frei0r-1"
-    New-Item -ItemType Directory -Force $dst | Out-Null
-    if ($plug) {
-        Get-ChildItem $plug.FullName -Recurse -Filter '*.dll' -File | Copy-Item -Destination $dst -Force
-    } else {
-        $prefixPlugins = "${PREFIX}/lib/frei0r-1"
-        if (Test-Path $prefixPlugins) {
-            Get-ChildItem $prefixPlugins -Recurse -Filter '*.dll' -File | Copy-Item -Destination $dst -Force
-            Remove-Item -Recurse -Force $prefixPlugins
-        }
-    }
+    # plugins are loaded from a user-supplied FREI0R_PATH directory, so do not ship or bundle them
+    Remove-Item -Recurse -Force -ErrorAction Ignore "${PREFIX}/lib/frei0r-1", "${ROOT}/plugins"
 }
 
 function build_libxvid {

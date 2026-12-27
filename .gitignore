@@ -12,6 +12,5 @@
 /stage/
 /tmp/
 /smoke/
-/plugins/
 /msys.part/
 .meson-native-*.ini
