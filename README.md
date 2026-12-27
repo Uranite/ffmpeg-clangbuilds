@@ -32,7 +32,7 @@ See `build/deps.psd1` or a release's `*.manifest.json` for the complete list of 
 
 ## Building Locally
 
-**Requirements:** PowerShell 7.4+ and Git for Windows. Visual Studio does not need to be installed: the build script fetches official LLVM releases alongside MSVC and Windows SDK packages into an isolated workspace inside the repository folder (all build and staging directories are gitignored). Nothing is installed system-wide.
+**Requirements:** PowerShell 7.4+ and Git for Windows. Visual Studio does not need to be installed because the build script fetches official LLVM releases alongside MSVC and Windows SDK packages into an isolated workspace inside the repository folder (all build and staging directories are gitignored). Nothing is installed system-wide.
 
 ```powershell
 ./build/build.ps1 --variant gpl --branch master
