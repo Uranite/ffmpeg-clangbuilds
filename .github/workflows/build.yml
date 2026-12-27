@@ -110,10 +110,38 @@ jobs:
           $b = '${{ matrix.branch }}' -replace '/', '-'
           "name=${{ matrix.variant }}-$b" >> $env:GITHUB_OUTPUT
 
+      - name: Fetch PGO LLVM toolchain (if available)
+        id: pgo-llvm
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $pgoDir = '.build/pgo-llvm'
+          New-Item -ItemType Directory -Force $pgoDir | Out-Null
+          gh release download llvm-pgo-latest -p 'llvm-pgo-*-win64.7z' -D $pgoDir 2>$null
+          $archive = Get-ChildItem $pgoDir -Filter 'llvm-pgo-*-win64.7z' -File -ErrorAction Ignore | Select-Object -First 1
+          $sevenZip = (Get-Command 7z -ErrorAction Ignore)?.Source
+          if (!$sevenZip -and (Test-Path 'C:\Program Files\7-Zip\7z.exe')) { $sevenZip = 'C:\Program Files\7-Zip\7z.exe' }
+          if ($archive -and $sevenZip) {
+            & $sevenZip x -y "-o$pgoDir" $archive.FullName | Out-Null
+            if ($LASTEXITCODE -eq 0) {
+              $dir = Get-ChildItem $pgoDir -Directory -Filter 'llvm-pgo-*' -ErrorAction Ignore | Select-Object -First 1
+              if ($dir -and (Test-Path "$($dir.FullName)/bin/clang.exe") -and (Test-Path "$($dir.FullName)/bin/llvm-lib.exe")) {
+                $p = $dir.FullName.Replace('\', '/')
+                Write-Host "Using PGO LLVM toolchain: $p"
+                "dir=$p" >> $env:GITHUB_OUTPUT
+                exit 0
+              }
+            }
+          }
+          Write-Host 'No PGO LLVM release available; falling back to official LLVM.'
+          exit 0
+
       - name: Build FFmpeg natively (LLVM + MSVC CRT + Windows SDK, no MSYS2/MinGW/cross)
         shell: pwsh
         run: |
           $extra = @()
+          if ('${{ steps.pgo-llvm.outputs.dir }}') { $extra += @('--llvm', '${{ steps.pgo-llvm.outputs.dir }}') }
           if ('${{ inputs.enable }}') { $extra += @('--enable', '${{ inputs.enable }}') }
           if ('${{ inputs.disable }}') { $extra += @('--disable', '${{ inputs.disable }}') }
           ./build/build.ps1 --variant '${{ matrix.variant }}' --branch '${{ matrix.branch }}' --no-native @extra
