@@ -131,8 +131,8 @@ jobs:
           gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
           gh release create "$TAG" \
             --target "$GITHUB_SHA" \
-            --title "LLVM ${VER} PGO Toolchain (Windows x64, MSVC CRT)" \
-            --notes "Extract and pass the toolchain folder to \`build.ps1\` via \`--llvm <dir>\`." \
+            --title "LLVM ${VER} PGO Toolchain (Windows x64)" \
+            --notes "" \
             *
 
       - name: Update floating llvm-pgo-latest release
@@ -148,6 +148,6 @@ jobs:
           gh release delete llvm-pgo-latest --yes --cleanup-tag 2>/dev/null || true
           gh release create llvm-pgo-latest \
             --target "$GITHUB_SHA" \
-            --title "Latest PGO LLVM Toolchain (Windows x64, MSVC CRT)" \
+            --title "Latest PGO LLVM Toolchain (Windows x64)" \
             --notes "LLVM ${VER}. Extract and pass the toolchain folder to \`build.ps1\` via \`--llvm <dir>\`." \
             *
