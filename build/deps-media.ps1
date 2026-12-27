@@ -88,7 +88,6 @@ function build_libssh {
         cm_fresh $s "${s}/build-fl" @('-DHAVE_STRNDUP=OFF', '-DWITH_EXAMPLES=OFF', '-DWITH_SERVER=OFF', '-DWITH_SFTP=ON', '-DWITH_ZLIB=ON', '-DWITH_GSSAPI=OFF')
     } finally { $env:CFLAGS = $env:COMMON_CFLAGS }
     Copy-LibAlias @('ssh', 'libssh') 'ssh.lib'
-    $inc = "${PREFIX}/include/libssh/sftp.h"
     $ver = '0.11.0'
     if (Test-Path "${PREFIX}/include/libssh/libssh.h") {
         $m = [regex]::Match((Get-Content -Raw "${PREFIX}/include/libssh/libssh.h"), '#define LIBSSH_VERSION "([^"]+)"')

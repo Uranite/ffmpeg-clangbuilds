@@ -194,7 +194,6 @@ function enter_src($name) {
     $dir = "${SRC}/${name}"
     if ($pin['Repo']) {
         $lock = "${dir}.fetch.lock"
-        $gotLock = $false
         $fs = $null
         for ($i = 0; $i -lt 600; $i++) {
             try {

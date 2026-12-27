@@ -45,8 +45,6 @@ foreach ($req in @("$LLVM0/bin/clang.exe", "$LLVM0/bin/clang++.exe", "$LLVM0/bin
     if (!(Test-Path $req)) { throw "required staging file missing: $req" }
 }
 
-$clangVerMajor = (& "$LLVM0/bin/clang.exe" --version | Select-Object -First 1)
-if ($clangVerMajor -match 'version (\d+)\.') { $resMajor = $Matches[1] } else { $resMajor = $Version.Split('.')[0] }
 $rtLibDir = (Get-ChildItem "${LLVM0}/lib/clang" -Directory | Sort-Object Name -Descending | Select-Object -First 1).FullName.Replace('\', '/') + "/lib/windows"
 
 $srcDir = "${WorkDir}/src"
@@ -79,7 +77,7 @@ if ($hoText.Contains('/clang:-print-libgcc-file-name /clang:--rtlib=compiler-rt'
     [IO.File]::WriteAllText($hoPath, $hoText.Replace('/clang:-print-libgcc-file-name /clang:--rtlib=compiler-rt', '-print-libgcc-file-name --rtlib=compiler-rt'), [Text.UTF8Encoding]::new($false))
 }
 
-function Invoke-CMakeBuild($name, $dir, $extraArgs, $buildTargets, $install) {
+function Invoke-CMakeBuild($name, $dir, $extraArgs, $buildTargets) {
     if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
     New-Item -ItemType Directory -Force $dir | Out-Null
     log "[$name] configuring in $dir"
@@ -166,7 +164,7 @@ $stage1Flags = @(
     "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static",
     "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -fms-runtime-lib=static"
 )
-Invoke-CMakeBuild 'stage1' $s1Dir $stage1Flags @('clang', 'lld', 'llvm-ar', 'llvm-lib', 'llvm-config', 'llvm-tblgen', 'clang-tblgen', 'llvm-rc', 'llvm-mt', 'llvm-profdata') $false
+Invoke-CMakeBuild 'stage1' $s1Dir $stage1Flags @('clang', 'lld', 'llvm-ar', 'llvm-lib', 'llvm-config', 'llvm-tblgen', 'clang-tblgen', 'llvm-rc', 'llvm-mt', 'llvm-profdata')
 
 $s1Inst = "${WorkDir}/out-stage1"
 Copy-ToolchainExtras $s1Dir "${s1Inst}"
@@ -190,25 +188,12 @@ $stage2Flags = $commonProf + @(
     "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static",
     "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -fms-runtime-lib=static"
 )
-Invoke-CMakeBuild 'stage2' $s2Dir $stage2Flags @('clang', 'lld', 'opt', 'llvm-readobj', 'llvm-lib') $false
+Invoke-CMakeBuild 'stage2' $s2Dir $stage2Flags @('clang', 'lld', 'opt', 'llvm-readobj', 'llvm-lib')
 
-# Training workload: compile real project dependencies with the instrumented compiler in an isolated training root.
-# Also build a slice of LLVM C++ passes so compiler-internal C++ optimizer/back-end paths are well represented.
-$s2Clang = "${s2Dir}/bin/clang.exe"
-$s2Clangxx = "${s2Dir}/bin/clang++.exe"
-if (!(Test-Path $s2Clangxx)) { $s2Clangxx = $s2Clang }
-
-# link stage-0 runtime libraries into the instrumented toolchain dir so it runs self-contained
 $s2Inst = "${WorkDir}/out-stage2"
 Copy-ToolchainExtras $s2Dir "${s2Inst}"
-$s2Clang = "${s2Inst}/bin/clang.exe"
-$s2Clangxx = "${s2Inst}/bin/clang++.exe"
-$s2Lld = "${s2Inst}/bin/lld-link.exe"
 
 $profData = "${WorkDir}/llvm.profdata"
-if (Test-Path "${WorkDir}/.skip-training-flag") {
-    Remove-Item -Force "${WorkDir}/.skip-training-flag"
-}
 
 if (Test-Path $profDir) { Remove-Item -Recurse -Force $profDir }
 New-Item -ItemType Directory -Force $profDir | Out-Null
@@ -263,7 +248,7 @@ $stage3Flags = $commonProf + @(
     "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -fms-runtime-lib=static"
 )
 $finalTools = @('clang', 'lld', 'llvm-ar', 'llvm-lib', 'llvm-nm', 'llvm-ranlib', 'llvm-strip', 'llvm-rc', 'llvm-mt', 'llvm-profdata', 'llvm-strings', 'llvm-objcopy', 'llvm-objdump', 'llvm-dlltool', 'llvm-readobj', 'llvm-link', 'opt', 'llvm-config', 'llvm-tblgen', 'clang-tblgen')
-Invoke-CMakeBuild 'stage3' $s3Dir $stage3Flags $finalTools $false
+Invoke-CMakeBuild 'stage3' $s3Dir $stage3Flags $finalTools
 
 $s3Inst = "${WorkDir}/out-stage3"
 Copy-ToolchainExtras $s3Dir "${s3Inst}"

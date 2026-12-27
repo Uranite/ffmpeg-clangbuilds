@@ -137,7 +137,7 @@ function Get-FFPatchName($branch) {
     return ''
 }
 
-function Select-DagTasks($dag, $opts, $variantInfo, $ffver) {
+function Select-DagTasks($dag, $opts, $variantInfo) {
     $licOk = @{}
     foreach ($k in $dag.Keys) {
         $t = $dag[$k].Tier

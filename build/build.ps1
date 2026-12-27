@@ -266,7 +266,7 @@ function run_child_job {
 }
 
 function run_deps_phase {
-    $sel = Select-DagTasks $DAG $script:OPTS $script:VARIANT_INFO $script:FFVER
+    $sel = Select-DagTasks $DAG $script:OPTS $script:VARIANT_INFO
     $todo = @{}
     foreach ($k in $sel.Keys) {
         if (is_task_done $k) {
@@ -347,7 +347,7 @@ function run_deps_phase {
 
 function get_ffmpeg_enable_flags {
     $enable = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    $sel = Select-DagTasks $DAG $script:OPTS $script:VARIANT_INFO $script:FFVER
+    $sel = Select-DagTasks $DAG $script:OPTS $script:VARIANT_INFO
     foreach ($t in $sel.Keys) {
         if ($script:FFVER -lt $DAG[$t].MinFF) { continue }
         if ($DAG[$t].Enable.Count -eq 0) { continue }
@@ -410,7 +410,6 @@ function build_ffmpeg {
     if ($script:VARIANT_INFO.Tier -in 'gpl', 'nonfree') { $cfgArgs.Add('--enable-gpl') }
     if ($script:VARIANT_INFO.Tier -eq 'nonfree') { $cfgArgs.Add('--enable-nonfree') }
 
-    $extraStr = $null
     foreach ($f in ($enable | Sort-Object)) { $cfgArgs.Add($f) }
     $argArrayStr = (@($cfgArgs | ForEach-Object { shq $_ }) -join " ")
     $cfgScript = @"
@@ -504,7 +503,7 @@ function package_ffmpeg {
     Copy-Item "${ffDir}/README.md" "${pkgRoot}/doc/" -Force -ErrorAction Ignore
     Copy-Item "${ffDir}/LICENSE.md" "${pkgRoot}/doc/" -Force -ErrorAction Ignore
     & "${STAGE}/bin/ffmpeg.exe" -hide_banner -buildconf | Set-Content "${pkgRoot}/doc/buildconf.txt" -Encoding utf8
-    $pkgSel = Select-DagTasks $DAG $script:OPTS $script:VARIANT_INFO $script:FFVER
+    $pkgSel = Select-DagTasks $DAG $script:OPTS $script:VARIANT_INFO
     if ($pkgSel.ContainsKey('frei0r') -and (Test-Path "${ROOT}/plugins/frei0r-1")) {
         Copy-Item "${ROOT}/plugins/frei0r-1" "${pkgRoot}/bin/frei0r-1" -Recurse -Force
     }
@@ -527,7 +526,7 @@ function package_ffmpeg {
 
     $outFiles = @($outFile)
     $depMap = [ordered]@{}
-    $sel = Select-DagTasks $DAG $script:OPTS $script:VARIANT_INFO $script:FFVER
+    $sel = Select-DagTasks $DAG $script:OPTS $script:VARIANT_INFO
     foreach ($t in ($sel.Keys | Sort-Object)) {
         if (is_task_done $t) { $depMap[$t] = get_pin_rev $t }
     }
@@ -591,7 +590,7 @@ function main {
     setup_msys
     setup_env
 
-    $sel = Select-DagTasks $DAG $script:OPTS $script:VARIANT_INFO $script:FFVER
+    $sel = Select-DagTasks $DAG $script:OPTS $script:VARIANT_INFO
     if ($sel.ContainsKey('rav1e')) { install_rust }
     shrn ((get_msys_env) + "`nmake --version | head -1`nautoreconf --version | head -1`nsed --version | head -1")
 
