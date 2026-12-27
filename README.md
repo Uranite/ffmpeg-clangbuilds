@@ -10,7 +10,7 @@ Automated builds run daily on GitHub Actions and publish to GitHub Releases.
 
 | Variant | License | Notes |
 |---|---|---|
-| `gpl` | GPLv2+ / GPLv3 | Static executables (`ffmpeg`, `ffprobe`, `ffplay`) — published automatically |
+| `gpl` | GPLv2+ / GPLv3 | Static executables (`ffmpeg`, `ffprobe`, `ffplay`) |
 | `gpl-shared` | GPLv2+ / GPLv3 | FFmpeg built as DLLs with headers and import libs |
 | `lgpl` | LGPLv2.1+ / LGPLv3 | Static executables without GPL-only libraries |
 | `lgpl-shared` | LGPLv2.1+ / LGPLv3 | Shared FFmpeg DLLs without GPL-only libraries |
