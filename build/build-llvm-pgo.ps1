@@ -176,7 +176,7 @@ function Invoke-CMakeBuild($name, $dir, $extraArgs, $buildTargets) {
 }
 
 $expectedExes = @('clang', 'clang++', 'lld-link', 'llvm-ar', 'llvm-lib', 'llvm-nm', 'llvm-ranlib', 'llvm-strip', 'llvm-rc', 'llvm-mt', 'llvm-profdata', 'llvm-strings', 'llvm-objcopy', 'llvm-objdump', 'llvm-dlltool', 'llvm-readobj', 'llvm-link', 'opt')
-function Copy-ToolchainExtras($buildDir, $toDir, [switch]$StrictFinal) {
+function Copy-ToolchainExtras($buildDir, $toDir, [switch]$AllowBootstrapFallback) {
     New-Item -ItemType Directory -Force "${toDir}/bin" | Out-Null
     foreach ($exe in Get-ChildItem "${buildDir}/bin" -Filter '*.exe' -File -ErrorAction Ignore) {
         Copy-Item -Force $exe.FullName "${toDir}/bin"
@@ -184,15 +184,15 @@ function Copy-ToolchainExtras($buildDir, $toDir, [switch]$StrictFinal) {
     foreach ($dll in Get-ChildItem "${buildDir}/bin" -Filter '*.dll' -File -ErrorAction Ignore) {
         Copy-Item -Force $dll.FullName "${toDir}/bin"
     }
-    if ($StrictFinal) {
-        foreach ($tool in $expectedExes) {
-            if (!(Test-Path "${toDir}/bin/$tool.exe")) { throw "final stage did not build expected tool: $tool.exe" }
-        }
-    } else {
+    if ($AllowBootstrapFallback) {
         foreach ($tool in $expectedExes) {
             if (!(Test-Path "${toDir}/bin/$tool.exe") -and (Test-Path "$LLVM0/bin/$tool.exe")) {
                 Copy-Item -Force "$LLVM0/bin/$tool.exe" "${toDir}/bin/$tool.exe"
             }
+        }
+    } else {
+        foreach ($tool in $expectedExes) {
+            if (!(Test-Path "${toDir}/bin/$tool.exe")) { throw "final stage did not build expected tool: $tool.exe" }
         }
     }
     foreach ($destRoot in @($buildDir, $toDir)) {
@@ -201,7 +201,7 @@ function Copy-ToolchainExtras($buildDir, $toDir, [switch]$StrictFinal) {
             Copy-Item -Recurse -Force "${buildDir}/lib/clang" "${destRoot}/lib/"
         }
         $sRtDir = (Get-ChildItem "${destRoot}/lib/clang" -Directory -ErrorAction Ignore | Sort-Object Name -Descending | Select-Object -First 1).FullName
-        if (!$StrictFinal -and $sRtDir) {
+        if ($AllowBootstrapFallback -and $sRtDir) {
             $winDir = "${sRtDir}/lib/windows"
             $gnuDir = "${sRtDir}/lib/x86_64-pc-windows-msvc"
             New-Item -ItemType Directory -Force $winDir, $gnuDir | Out-Null
@@ -251,7 +251,7 @@ if ($useStage0) {
         "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -fms-runtime-lib=static"
     )
     Invoke-CMakeBuild 'stage1' $s1Dir $stage1Flags @('clang', 'lld', 'llvm-tblgen', 'clang-tblgen', 'llvm-profdata')
-    Copy-ToolchainExtras $s1Dir $s1Inst
+    Copy-ToolchainExtras $s1Dir $s1Inst -AllowBootstrapFallback
     if (!$KeepStages) { Remove-Item -Recurse -Force -ErrorAction Ignore $s1Dir }
     $s1Bin = "${s1Inst}/bin"
     $commonProf = @(
@@ -279,7 +279,7 @@ $stage2Flags = $commonProf + @(
 Invoke-CMakeBuild 'stage2' $s2Dir $stage2Flags @('clang', 'lld', 'opt', 'llvm-readobj', 'llvm-lib', 'llvm-ar', 'llvm-ranlib', 'llvm-nm', 'llvm-rc', 'llvm-mt', 'llvm-strip', 'llvm-strings', 'llvm-objdump', 'llvm-objcopy', 'llvm-dlltool')
 
 $s2Inst = "${WorkDir}/out-stage2"
-Copy-ToolchainExtras $s2Dir "${s2Inst}"
+Copy-ToolchainExtras $s2Dir "${s2Inst}" -AllowBootstrapFallback
 if (!$KeepStages) { Remove-Item -Recurse -Force -ErrorAction Ignore $s2Dir }
 
 $profData = "${WorkDir}/llvm.profdata"
@@ -349,7 +349,7 @@ $finalTools = @('clang', 'clang++', 'lld', 'lld-link', 'llvm-ar', 'llvm-lib', 'l
 Invoke-CMakeBuild 'stage3' $s3Dir $stage3Flags $finalTools
 
 $s3Inst = "${WorkDir}/out-stage3"
-Copy-ToolchainExtras $s3Dir "${s3Inst}" -StrictFinal
+Copy-ToolchainExtras $s3Dir "${s3Inst}"
 if (!$KeepStages) { Remove-Item -Recurse -Force -ErrorAction Ignore $s3Dir, $s1Inst }
 
 # compiler-rt builtins + profile runtime compiled from source by final PGO clang (no stage-0 runtime libs)
