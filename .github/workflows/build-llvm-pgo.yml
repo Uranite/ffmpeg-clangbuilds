@@ -10,10 +10,6 @@ on:
         description: 'Rebuild even if this LLVM version was already built'
         type: boolean
         default: false
-      release:
-        description: 'Publish compiled PGO LLVM toolchain to GitHub Releases'
-        type: boolean
-        default: true
 
 permissions:
   contents: write
@@ -133,7 +129,6 @@ jobs:
           compression-level: 0
 
       - name: Publish versioned LLVM PGO release
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.release == true || inputs.release == 'true' }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -157,7 +152,6 @@ jobs:
           exit 1
 
       - name: Update floating llvm-pgo-latest release
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.release == true || inputs.release == 'true' }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
