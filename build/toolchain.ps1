@@ -88,18 +88,20 @@ function get_git_usr {
         $env:PATH = [Environment]::GetEnvironmentVariable('PATH', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('PATH', 'User')
     }
     $gitApp = Get-Command git -CommandType Application -ErrorAction Ignore | Where-Object Source -like '*Git*' | Select-Object -First 1
-    if (!$gitApp) {
+    $gitExe = if ($gitApp) { $gitApp.Source } else { $null }
+    if (!$gitExe) {
         foreach ($cand in @('C:\Program Files\Git\cmd\git.exe', "$env:LOCALAPPDATA\Programs\Git\cmd\git.exe")) {
-            if (Test-Path $cand) { $gitApp = Get-Item $cand; break }
+            if (Test-Path $cand) { $gitExe = $cand; break }
         }
     }
-    if (!$gitApp) { throw "git not found on machine" }
-    if (($env:PATH -split ';') -notcontains $gitApp.DirectoryName) { $env:PATH += ';' + $gitApp.DirectoryName }
-    $gitRoot = Split-Path (Split-Path $gitApp.Source -Parent) -Parent
+    if (!$gitExe) { throw "git not found on machine" }
+    $gitCmdDir = Split-Path $gitExe -Parent
+    if (($env:PATH -split ';') -notcontains $gitCmdDir) { $env:PATH += ';' + $gitCmdDir }
+    $gitRoot = Split-Path $gitCmdDir -Parent
     $usr = Join-Path $gitRoot 'usr'
     if (!(Test-Path "$usr/bin/sh.exe")) { throw "Git for Windows usr/bin not found under $gitRoot" }
     $script:GIT_USR = $usr.Replace('\', '/')
-    $script:GIT_CMD_DIR = (Split-Path $gitApp.Source -Parent).Replace('\', '/')
+    $script:GIT_CMD_DIR = $gitCmdDir.Replace('\', '/')
     return $script:GIT_USR
 }
 
