@@ -179,7 +179,7 @@ After verification and smoke tests pass, `package_ffmpeg` writes a `.7z` archive
 
 ### SVT-AV1-Tritium Auto-Updater
 
-`.github/workflows/update-svt-av1-tritium.yml` checks `Uranite/svt-av1-tritium` (`main`) daily, updates the commit pin in `build/deps.psd1`, verifies native Windows compilation, commits the bump, and dispatches `build.yml` when the pin changes.
+`.github/workflows/update-svt-av1-tritium.yml` checks `Uranite/svt-av1-tritium` (`main`) daily, updates the commit pin in `build/deps.psd1`, verifies native Windows compilation, commits the bump, and dispatches `build.yml`.
 
 Manual update commands:
 
