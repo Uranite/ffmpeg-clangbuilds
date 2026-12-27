@@ -142,8 +142,6 @@ function build_libplacebo {
         '-Ddemos=false', '-Dtests=false', '-Dfuzz=false', '-Dd3d11=enabled', '-Dopengl=disabled', '-Ddovi=disabled'
     )
     Copy-LibAlias @('placebo', 'libplacebo') 'placebo.lib'
-    $pc = "${PREFIX}/lib/pkgconfig/libplacebo.pc"
-    if (Test-Path $pc) { (Get-Content -Raw $pc) -replace '-lstdc\+\+', '-lstdc++' | Set-Content $pc -NoNewline -Encoding ascii }
 }
 
 function build_sdl2 {

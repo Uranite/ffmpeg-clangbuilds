@@ -15,7 +15,6 @@ function build_iconv {
     [IO.File]::WriteAllText($mkf, $mk, [Text.UTF8Encoding]::new($false))
     $prefPosix = posix_path $PREFIX
     $nr = 'AUTOCONF=: AUTOHEADER=: AUTOMAKE=: ACLOCAL=: AUTORECONF=: LIBTOOLIZE=:'
-    $mkLib = "make -j$($script:INNER_JOBS) -C libcharset $nr && make -j$($script:INNER_JOBS) -C lib $nr"
     $preIconv = "rm -f '${prefPosix}/include/localcharset.h'"
     $mkLib = "(cd libcharset && sh ./config.status) && cp -f libcharset/include/localcharset.h '${prefPosix}/include/localcharset.h' && sed -i 's/@HAVE_VISIBILITY@/0/g' '${prefPosix}/include/localcharset.h' libcharset/include/localcharset.h && make -j$($script:INNER_JOBS) -C libcharset $nr && make -j$($script:INNER_JOBS) -C lib $nr"
     at $s '' @("--prefix=${PREFIX}", '--disable-nls', '--disable-shared', '--enable-static', '--enable-extra-encodings', '--disable-dependency-tracking') -preCmd $preIconv -makeCmd $mkLib -installCmd "make -C lib install-lib libdir='${PREFIX}/lib' $nr && install -m 644 include/iconv.h ${prefPosix}/include/iconv.h && install -m 644 libcharset/include/localcharset.h ${prefPosix}/include/localcharset.h && install -m 644 libcharset/include/libcharset.h.inst ${prefPosix}/include/libcharset.h"
@@ -42,8 +41,12 @@ function build_xxhash {
     enter_src 'xxhash'; $s = $script:SRC_DIR
     cm_fresh "${s}/build/cmake" "${s}/build-fl" @('-DBUILD_SHARED_LIBS=OFF', '-DXXHASH_BUILD_XXHSUM=OFF')
     Copy-LibAlias @('xxhash', 'libxxhash') 'xxhash.lib'
-    $ver = ([regex]::Match((Get-Content -Raw "${PREFIX}/include/xxhash.h"), '#define XXH_VERSION_RELEASE (\d+)')).Groups[1].Value
-    Write-Pc 'libxxhash' 'xxHash fast hash algorithm' '0.8.3' '-L${libdir} -lxxhash' '-I${includedir}'
+    $xxhHdr = Get-Content -Raw "${PREFIX}/include/xxhash.h"
+    $maj = ([regex]::Match($xxhHdr, '#define XXH_VERSION_MAJOR\s+(\d+)')).Groups[1].Value
+    $min = ([regex]::Match($xxhHdr, '#define XXH_VERSION_MINOR\s+(\d+)')).Groups[1].Value
+    $rel = ([regex]::Match($xxhHdr, '#define XXH_VERSION_RELEASE\s+(\d+)')).Groups[1].Value
+    $ver = if ($maj -and $min -and $rel) { "${maj}.${min}.${rel}" } else { '0.8.3' }
+    Write-Pc 'libxxhash' 'xxHash fast hash algorithm' $ver '-L${libdir} -lxxhash' '-I${includedir}'
 }
 
 function build_xz {

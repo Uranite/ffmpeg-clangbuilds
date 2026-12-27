@@ -182,7 +182,9 @@ function build_x264 {
 function build_x265 {
     enter_src 'x265'; $s = $script:SRC_DIR
     $json11 = "${s}/source/dynamicHDR10/json11/json11.cpp"
-    if (Test-Path $json11) { sedx '^' '#include <cstdint>' @($json11) }
+    if ((Test-Path $json11) -and !(has '#include <cstdint>' $json11)) {
+        [IO.File]::WriteAllText($json11, "#include <cstdint>`n" + [IO.File]::ReadAllText($json11), [Text.UTF8Encoding]::new($false))
+    }
     $common = @('-DENABLE_SHARED=OFF', '-DENABLE_CLI=OFF', '-DCMAKE_ASM_NASM_FLAGS=-w-macro-params-legacy', '-DENABLE_ALPHA=ON', '-DENABLE_TESTS=OFF', '-DWARNINGS_AS_ERRORS=OFF', '-DENABLE_LIBNUMA=OFF', '-DENABLE_SVT_HEVC=OFF')
     $b12 = "${s}/12bit-fl"; $b10 = "${s}/10bit-fl"; $b8 = "${s}/8bit-fl"
     foreach ($d in $b12, $b10, $b8) { Remove-Item -Recurse -Force -ErrorAction Ignore $d }
@@ -288,7 +290,6 @@ endif()
         [IO.File]::WriteAllText($cm, $t + "`n" + $extra, [Text.UTF8Encoding]::new($false))
     }
     cm_fresh $s "${s}/build-fl" @('-DBUILD_SHARED_LIBS=OFF', '-DBUILD_TESTS=OFF', '-DBUILD_KVAZAAR_BINARY=OFF', '-DKVZ_EXTRA_BIT_DEPTHS=', "-DCMAKE_C_FLAGS=${env:COMMON_CFLAGS} -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0601")
-    Copy-LibAlias @('kvazaar', 'libkvazaar') 'kvazaar.lib'
     Copy-LibAlias @('kvazaar', 'libkvazaar') 'kvazaar.lib'
     $pc = "${PREFIX}/lib/pkgconfig/kvazaar.pc"
     if (!(Test-Path $pc)) {
