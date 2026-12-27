@@ -93,7 +93,7 @@ Several libraries assume POSIX APIs omitted by UCRT or GCC/MSVC quirks triggered
 - **`LCEVCdec`**: replaces MSVC-only `_div128` with Clang `__uint128_t` arithmetic and passes `-DNOMINMAX`.
 - **`zvbi`**: `configure` requires a pthread link check with no opt-out, but the library never spawns threads (it only uses `pthread_mutex_*` and `pthread_once` for caller thread safety). ffmpeg-llvm supplies `CRITICAL_SECTION`/`InitOnceExecuteOnce` shims, pre-includes `fl_pre.h` (`_stricmp`/`localtime_s` wrappers, `ssize_t`, `S_IR*`, `_WINSOCKAPI_` guard), seeds the autoconf `ac_cv_lib_*` cache vars, builds only `src` (skipping `contrib/` demos that require `getopt`/`usleep`), folds the shim objects into `zvbi.lib`, and rewrites `<pthread.h>`/`<sys/time.h>` references out of the installed `libzvbi.h`.
 - **`vulkan`**: `build_vulkan` runs `clang -E -P` on `<vulkan/vulkan.h>` (resolving `#ifdef` guards and expanding `VKAPI_CALL` to `__stdcall`), extracts the active Vulkan command prototypes that have a matching `PFN_vk*` typedef, and emits a single `vk_shim.c` compiled by `clang` into `vulkan.lib` (also copied as `vulkan-1.lib`). Each wrapper lazily loads `vulkan-1.dll` on first call via `InitOnceExecuteOnce` + `LoadLibraryExA(..., LOAD_LIBRARY_SEARCH_DEFAULT_DIRS)` + `GetProcAddress`, returning `VK_ERROR_INITIALIZATION_FAILED` (for `VkResult`) or `0`/`NULL` if `vulkan-1.dll` or a specific entry point isn't present. No import library for `vulkan-1.dll` is linked, so binaries have **no `vulkan-1.dll` PE import entry** (only `KERNEL32.dll`) and still launch on systems without Vulkan installed; per-instance/device entry points are resolved dynamically via `vkGetInstanceProcAddr`.
-- **`openal-soft`**: disables C++20 modules (`ALSOFT_ENABLE_MODULES=OFF` with `CMAKE_CXX_SCAN_FOR_MODULES=OFF`, skipping the `clang-scan-deps` dependency-scanning tool our script does not unpack) and adjusts attribute placement and narrowing diagnostics for `clang++`.
+- **`openal-soft`**: disables C++20 modules (`ALSOFT_ENABLE_MODULES=OFF` with `CMAKE_CXX_SCAN_FOR_MODULES=OFF`, avoiding C++20 module dependency scanning which requires `clang-scan-deps` and C++20 mode; modules are purely an alternative header-import mechanism in OpenAL Soft so plain C++17 `#include` builds are identical) and adjusts attribute placement and narrowing diagnostics for `clang++`.
 - **`libdvdcss` / `libdvdread` / `libdvdnav`**: passes `PATH_MAX`, disables 32-bit `off_t` static asserts on UCRT, provides minimal `sys/time.h` and `unistd.h` shims, and adds variadic `printerrf`/`dprintf` macros for `libdvdnav`.
 - **`davs2` / `xavs2` / `libxvid`**: patches `__GNUC__`/`_MSC_VER` dual-defined branches to select Clang intrinsics instead of MSVC `__m128i` union members, passes `-DDAVS2_EXPORTS`/`-DXAVS2_EXPORTS` to prevent `__declspec(dllimport)` on static builds, and uses MSVC SEH `__try`/`__except` in `libxvid`.
 - **`libxvid` assembly**: passes `-DNO_PREFIX -DARCH_IS_X86_64` in NASM `AFLAGS` (otherwise `nasm.inc` defines a leading-underscore `PREFIX` under `WINDOWS`, generating 32-bit `_symbol` names on x64) and passes `CFLAGS` alongside `SPECIFIC_CFLAGS=` on the `make` command line so `-DWIN32` is preserved.
@@ -119,6 +119,7 @@ The PowerShell driver uses:
 | `--root <dir>` | Workspace root without spaces (defaults to the repository root) |
 | `--only a,b,c` | Build only the listed libraries plus everything they depend on |
 | `--skip a,b` | Skip specific dependencies in the default selection |
+| `--enable a,b` / `--disable a,b` | Enable opt-in libraries (like `whisper`) or turn off specific libraries (turning off a library also skips libraries that depend on it and excludes their FFmpeg flags) |
 | `--jobs N` | Concurrent dependency build processes (default: auto from CPU count) |
 | `--inner N` | Parallel compile jobs per dependency process (`make -jN` / `ninja -jN`) |
 | `--clean` | Wipe `prefix`, `state`, and `stage` under `--root` before building |
@@ -127,7 +128,6 @@ The PowerShell driver uses:
 | `--ffmpeg-only` | Skip building dependencies and build FFmpeg against libraries already in `<root>/prefix` |
 | `--keep-going` | Keep building other libraries when one fails (skipping only those that depend on it), reporting all failures at the end |
 | `--sys-msvc` | Use a local Visual Studio + Windows SDK installation instead of unpacking Microsoft packages |
-| `--with-whisper` | Opt-in (off by default): builds `whisper.cpp` (CPU + OpenCL ggml backend, native `clang`) and passes `--enable-whisper` on FFmpeg 8.0+ |
 | `--pkg-format 7z\|zip` | Archive format written to `artifacts/` (default: `7z`) |
 | `--update` | Re-fetch newer toolchains and refresh git trees |
 
@@ -149,7 +149,7 @@ Dependency pins live in `build/deps.psd1`.
 | Component | Reason |
 |---|---|
 | X11 / XCB / `libX*` / `libxshmfence` / `xorg-macros`, PulseAudio, `libdrm`, `libpciaccess`, VAAPI-on-DRM | Linux/Unix display and audio infrastructure |
-| `whisper.cpp` (opt-in via `--with-whisper`) | Off by default because `ggml` increases binary size and the `whisper` filter also needs separate model weight files; builds natively with CPU + OpenCL backend when enabled |
+| `whisper.cpp` (opt-in via `--enable whisper` or `--only whisper`) | Off by default because `ggml` increases binary size and the `whisper` filter also needs separate model weight files; builds natively with CPU + OpenCL backend when enabled |
 | `mingw-w64` CRT/headers/pthreads, `mingw-std-threads` | Replaced by native MSVC CRT and Win32 threads |
 
 ### Source Patches (`patches/`)

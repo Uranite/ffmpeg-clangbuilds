@@ -36,10 +36,14 @@ on:
         description: 'FFmpeg branch or tag to build when overriding (default: master)'
         type: string
         default: 'master'
-      with_whisper:
-        description: 'Enable whisper.cpp speech-to-text filter (off by default)'
-        type: boolean
-        default: false
+      enable:
+        description: 'Comma-separated extra libraries to enable (e.g. whisper)'
+        type: string
+        default: ''
+      disable:
+        description: 'Comma-separated libraries to disable (e.g. frei0r,openal)'
+        type: string
+        default: ''
 
 permissions:
   contents: write
@@ -121,7 +125,8 @@ jobs:
         shell: pwsh
         run: |
           $extra = @()
-          if ('${{ inputs.with_whisper }}' -eq 'true') { $extra += '--with-whisper' }
+          if ('${{ inputs.enable }}') { $extra += @('--enable', '${{ inputs.enable }}') }
+          if ('${{ inputs.disable }}') { $extra += @('--disable', '${{ inputs.disable }}') }
           ./build/build.ps1 --variant '${{ matrix.variant }}' --branch '${{ matrix.branch }}' --pkg-format 7z @extra
 
       - name: Upload build logs on failure

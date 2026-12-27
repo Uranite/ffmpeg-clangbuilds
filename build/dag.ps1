@@ -146,6 +146,29 @@ function Select-DagTasks($dag, $opts, $variantInfo, $ffver) {
 
     $onlyList = @($opts['only'] -split ',' | Where-Object { $_ } | ForEach-Object { $_.Trim() })
     $skipList = @($opts['skip'] -split ',' | Where-Object { $_ } | ForEach-Object { $_.Trim() })
+    $enList = @($opts['enable'] -split ',' | Where-Object { $_ } | ForEach-Object { $_.Trim() })
+    $disList = @($opts['disable'] -split ',' | Where-Object { $_ } | ForEach-Object { $_.Trim() })
+
+    foreach ($t in @($enList + $disList)) {
+        if (!$dag.ContainsKey($t)) { throw "unknown dependency in --enable/--disable: $t" }
+    }
+    $skipAll = @($skipList + $disList | Sort-Object -Unique)
+
+    # disabling a library also disables everything that directly or transitively depends on it
+    if ($disList.Count -gt 0 -and $onlyList.Count -eq 0) {
+        $queue = [Collections.Generic.Queue[string]]::new()
+        foreach ($d in $disList) { $queue.Enqueue($d) }
+        $vis = @{}
+        while ($queue.Count) {
+            $cur = $queue.Dequeue()
+            if ($vis.ContainsKey($cur)) { continue }
+            $vis[$cur] = $true
+            foreach ($k in $dag.Keys) {
+                if ($dag[$k].Deps -contains $cur) { $queue.Enqueue($k) }
+            }
+        }
+        $skipAll = @($skipAll + @($vis.Keys) | Sort-Object -Unique)
+    }
 
     $sel = @{}
     if ($onlyList.Count -gt 0) {
@@ -157,8 +180,8 @@ function Select-DagTasks($dag, $opts, $variantInfo, $ffver) {
         while ($queue.Count) {
             $cur = $queue.Dequeue()
             if ($sel.ContainsKey($cur)) { continue }
-            if ($skipList -contains $cur) {
-                if ($cur -in $onlyList) { throw "--only dependency $cur also skipped via --skip" }
+            if ($skipAll -contains $cur) {
+                if ($cur -in $onlyList) { throw "--only dependency $cur also disabled" }
                 continue
             }
             if (!$licOk[$cur]) {
@@ -170,15 +193,22 @@ function Select-DagTasks($dag, $opts, $variantInfo, $ffver) {
         }
     } else {
         foreach ($k in $dag.Keys) {
-            if (!$licOk[$k] -or $skipList -contains $k) { continue }
-            if ($dag[$k]['OptIn']) {
-                $wantOptIn = $opts['withWhisper'] -and $k -eq 'whisper'
-                if (!$wantOptIn -and !($onlyList -contains $k)) { continue }
-            }
+            if (!$licOk[$k] -or $skipAll -contains $k) { continue }
+            if ($dag[$k]['OptIn'] -and $enList -notcontains $k) { continue }
             $sel[$k] = $true
         }
-        if ($onlyList.Count -eq 0 -and $opts['withWhisper'] -and $licOk['whisper']) {
-            foreach ($k in @('whisper') + $dag['whisper'].Deps) { $sel[$k] = $true }
+        foreach ($t in $enList) {
+            if (!$licOk[$t]) { throw "dependency $t cannot be enabled for variant $($opts['variant'])" }
+            if ($skipAll -contains $t) { throw "dependency $t cannot be both enabled and disabled" }
+            $queue = [Collections.Generic.Queue[string]]::new()
+            $queue.Enqueue($t)
+            while ($queue.Count) {
+                $cur = $queue.Dequeue()
+                if ($sel.ContainsKey($cur)) { continue }
+                if ($skipAll -contains $cur -or !$licOk[$cur]) { throw "cannot enable ${cur}: it requires skipped/disabled dependency" }
+                $sel[$cur] = $true
+                foreach ($d in $dag[$cur].Deps) { $queue.Enqueue($d) }
+            }
         }
     }
     return $sel

@@ -50,10 +50,9 @@ Archives (`.7z` by default, plus `*.manifest.json` and `checksums.sha256`) are w
 | `--sys-msvc` | Use an existing local Visual Studio + Windows SDK installation |
 | `--lto` | Enable full link-time optimization |
 | `--jobs N` / `--inner N` | Concurrent dependency builds / per-build compile threads |
-| `--only a,b` / `--skip a,b` | Build or exclude specific dependencies |
+| `--enable a,b` / `--disable a,b` | Enable opt-in libraries or turn off specific libraries (and anything depending on them) |
 | `--deps-only` / `--ffmpeg-only` | Build only dependencies, or build FFmpeg against an existing prefix |
 | `--clean` | Remove previous build state and staged outputs before starting |
-| `--with-whisper` | Build `whisper.cpp` (opt-in, off by default) and enable FFmpeg's `whisper` speech-to-text filter (requires FFmpeg 8.0+). Uses the CPU + OpenCL ggml backend to keep binary size moderate |
 | `--pkg-format 7z\|zip` | Archive format in `artifacts/` (default: `7z`) |
 
 Example: build a small subset of dependencies into `prefix/` inside the repository:

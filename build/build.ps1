@@ -80,6 +80,8 @@ function opts {
         root      = $script:ROOT_DIR
         only      = ''
         skip      = ''
+        enable    = ''
+        disable   = ''
         task      = ''
         jobs      = 0
         inner     = 0
@@ -91,7 +93,6 @@ function opts {
         sysMsvc   = $false
         keepGoing = $false
         pkgFormat = '7z'
-        withWhisper = $false
     }
     if ($script:JobSpec) {
         foreach ($k in @($o.Keys)) {
@@ -106,7 +107,7 @@ function opts {
         if ($job -and $i -lt 2) { continue }
         if (!$a.StartsWith('-')) { throw "unexpected argument: $a" }
         $name, $val = $a.TrimStart('-') -split '=', 2
-        if ($name -in 'update', 'clean', 'lto', 'deps-only', 'ffmpeg-only', 'sys-msvc', 'keep-going', 'with-whisper') {
+        if ($name -in 'update', 'clean', 'lto', 'deps-only', 'ffmpeg-only', 'sys-msvc', 'keep-going') {
             switch ($name) {
                 'update' { $script:UPDATE = $true }
                 'clean' { $o.clean = $true }
@@ -115,14 +116,13 @@ function opts {
                 'ffmpeg-only' { $o.ffmpegOnly = $true }
                 'sys-msvc' { $o.sysMsvc = $true }
                 'keep-going' { $o.keepGoing = $true }
-                'with-whisper' { $o.withWhisper = $true }
             }
             continue
         }
         if ($null -eq $val -or $val -eq '') {
-            if ($i + 1 -lt $ARGV.Count -and $name -in 'jobs', 'inner', 'variant', 'branch', 'repo', 'root', 'only', 'skip', 'task', 'pkg-format') {
+            if ($i + 1 -lt $ARGV.Count -and $name -in 'jobs', 'inner', 'variant', 'branch', 'repo', 'root', 'only', 'skip', 'enable', 'disable', 'task', 'pkg-format') {
                 $val = [string]$ARGV[++$i]
-                if ($name -in 'only', 'skip') {
+                if ($name -in 'only', 'skip', 'enable', 'disable') {
                     while ($i + 1 -lt $ARGV.Count -and !([string]$ARGV[$i + 1]).StartsWith('-')) {
                         $val += ',' + [string]$ARGV[++$i]
                     }
@@ -138,6 +138,8 @@ function opts {
             'root' { 'root' }
             'only' { 'only' }
             'skip' { 'skip' }
+            'enable' { 'enable' }
+            'disable' { 'disable' }
             'task' { 'task' }
             'jobs' { 'jobs' }
             'inner' { 'inner' }
@@ -348,11 +350,7 @@ function get_ffmpeg_enable_flags {
         if ($script:FFVER -lt $DAG[$t].MinFF) { continue }
         if ($DAG[$t].Enable.Count -eq 0) { continue }
         if (!(Test-Path "${STATE}/${t}.json")) { continue }
-        if ($t -eq 'whisper' -and !$script:OPTS.withWhisper) { continue }
         foreach ($flag in $DAG[$t].Enable) { $null = $enable.Add($flag) }
-    }
-    if ($script:OPTS.withWhisper -and (Test-Path "${STATE}/whisper.json") -and $script:FFVER -ge 800) {
-        $null = $enable.Add('--enable-whisper')
     }
     if ($sel.ContainsKey('shaderc') -and (Test-Path "${STATE}/shaderc.json") -and $script:FFVER -lt 900 -and $script:FFVER -ge 405) {
         $null = $enable.Add('--enable-libshaderc')
@@ -562,24 +560,14 @@ function package_ffmpeg {
         dependencies = $depMap
     }
     $manifestPath = "${outDir}/${buildName}.manifest.json"
+    $manifest | ConvertTo-Json -Depth 4 | Set-Content $manifestPath -Encoding utf8
+
     $sums = foreach ($f in @($outFiles) + @($manifestPath)) {
         $h = (Get-FileHash $f -Algorithm SHA256).Hash.ToLowerInvariant()
         "$h  $(Split-Path -Leaf $f)"
     }
     $sumsPath = "${outDir}/checksums.sha256"
-    $manifestJson = $manifest | ConvertTo-Json -Depth 4
-    $sumsText = (@($sums) -join "`r`n") + "`r`n"
-    # retry briefly on transient file locks from AV or editor file watchers on newly written files
-    for ($i = 0; $i -lt 10; $i++) {
-        try {
-            [IO.File]::WriteAllText($manifestPath, $manifestJson, [Text.UTF8Encoding]::new($false))
-            [IO.File]::WriteAllText($sumsPath, $sumsText, [Text.UTF8Encoding]::new($false))
-            break
-        } catch [System.IO.IOException] {
-            if ($i -eq 9) { throw }
-            Start-Sleep -Milliseconds 500
-        }
-    }
+    $sums | Set-Content $sumsPath -Encoding ascii
     if ($env:GITHUB_OUTPUT) {
         "package_name=$buildName" | Add-Content $env:GITHUB_OUTPUT
         "artifact_path=$outDir" | Add-Content $env:GITHUB_OUTPUT
