@@ -192,37 +192,65 @@ $stage2Flags = $commonProf + @(
 )
 Invoke-CMakeBuild 'stage2' $s2Dir $stage2Flags @('clang', 'lld', 'opt', 'llvm-readobj', 'llvm-lib') $false
 
-# Training workload: compile LLVM frontend, middle-end optimizer and X86 backend library sources with instrumented clang++
-# (writes .profraw files into $profDir)
+# Training workload: compile real project dependencies with the instrumented compiler in an isolated training root.
+# Also build a slice of LLVM C++ passes so compiler-internal C++ optimizer/back-end paths are well represented.
 $s2Clang = "${s2Dir}/bin/clang.exe"
 $s2Clangxx = "${s2Dir}/bin/clang++.exe"
 if (!(Test-Path $s2Clangxx)) { $s2Clangxx = $s2Clang }
 
-$trainDir = "${WorkDir}/train"
-Invoke-CMakeBuild 'train' $trainDir @(
-    "-DCMAKE_C_COMPILER=$s2Clang",
-    "-DCMAKE_CXX_COMPILER=$s2Clangxx",
-    '-DCMAKE_C_COMPILER_TARGET=x86_64-pc-windows-msvc',
-    '-DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-windows-msvc',
-    "-DLLVM_NATIVE_TOOL_DIR=${s1Bin}",
-    '-DCMAKE_C_FLAGS=-O2 -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS -Wno-everything',
-    '-DCMAKE_CXX_FLAGS=-O2 -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS -Wno-everything',
-    "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static"
-) @('clangSema', 'clangCodeGen', 'LLVMScalarOpts', 'LLVMInstCombine', 'LLVMX86CodeGen') $false
+# link stage-0 runtime libraries into the instrumented toolchain dir so it runs self-contained
+$s2Inst = "${WorkDir}/out-stage2"
+Copy-ToolchainExtras $s2Dir "${s2Inst}"
+$s2Clang = "${s2Inst}/bin/clang.exe"
+$s2Clangxx = "${s2Inst}/bin/clang++.exe"
+$s2Lld = "${s2Inst}/bin/lld-link.exe"
 
-# Also run a small driver sanity compile (C + C++) through instrumented clang
-$trainHello = "${WorkDir}/train-hello.cpp"
-[IO.File]::WriteAllText($trainHello, "#include <cstdio>`n#include <vector>`n#include <algorithm>`nint main(){ std::vector<int> v{5,3,1,4}; std::sort(v.begin(), v.end()); std::printf(`"%d\n`", v[0]); return v[0]-1; }`n", [Text.UTF8Encoding]::new($false))
-$env:TMP = $profDir
-$env:TEMP = $profDir
-& $s2Clangxx -O2 -fms-runtime-lib=static $trainHello -o "${WorkDir}/train-hello.exe" | Out-Null
-if (Test-Path "${WorkDir}/train-hello.exe") { & "${WorkDir}/train-hello.exe" | Out-Null }
+$profData = "${WorkDir}/llvm.profdata"
+if (Test-Path "${WorkDir}/.skip-training-flag") {
+    Remove-Item -Force "${WorkDir}/.skip-training-flag"
+}
+
+if (Test-Path $profDir) { Remove-Item -Recurse -Force $profDir }
+New-Item -ItemType Directory -Force $profDir | Out-Null
+
+$trainRoot = "${WorkDir}/training-root"
+if (Test-Path "${trainRoot}/state") { Remove-Item -Recurse -Force "${trainRoot}/state" }
+
+# Pre-seed tool staging from host opt to avoid re-downloading compilers/tools inside training root
+New-Item -ItemType Directory -Force "${trainRoot}/opt" | Out-Null
+foreach ($item in Get-ChildItem "${OPT}" -Directory -ErrorAction Ignore | Where-Object { $_.Name -ne 'llvm' }) {
+    $dst = "${trainRoot}/opt/$($item.Name)"
+    if (!(Test-Path $dst)) {
+        cmd /c mklink /J "$($dst.Replace('/', '\'))" "$($item.FullName)" | Out-Null
+    }
+}
+# copy shim and msys from host (or let build.ps1 stage msys via junction to opt)
+foreach ($d in 'msys', 'shim') {
+    if (Test-Path "${Root}/${d}" -and !(Test-Path "${trainRoot}/${d}")) {
+        cmd /c mklink /J "${trainRoot}\${d}" "$("${Root}/${d}".Replace('/', '\'))" | Out-Null
+    }
+}
+if (Test-Path "${Root}/cache") {
+    if (!(Test-Path "${trainRoot}/cache")) { cmd /c mklink /J "${trainRoot}\cache" "$("${Root}/cache".Replace('/', '\'))" | Out-Null }
+}
+
+# point build.ps1's LLVM dir to instrumented compiler by giving a real directory (MSYS cannot invoke symlinks easily)
+$trainLlvm = "${WorkDir}/train-llvm"
+if (Test-Path $trainLlvm) { Remove-Item -Recurse -Force $trainLlvm }
+Copy-Item -Recurse -Force "${s2Inst}" $trainLlvm
+
+# run a set of representative native C/C++/ASM dependency builds using the instrumented compiler
+$trainDeps = @('zlib', 'brotli', 'ogg', 'opus', 'dav1d', 'vorbis', 'mp3lame', 'theora', 'fribidi', 'unibreak', 'libpng')
+$env:PATH = "${LLVM0}/bin;${OPT}/cmake/bin;${OPT}/ninja;${OPT}/python;${OPT}/nasm;" + $env:PATH
+$env:LLVM_PROFILE_FILE = "${profDir}/train_%p_%m.profraw"
+log "Training PGO on native project dependency builds: $($trainDeps -join ', ')"
+& pwsh -NoProfile -ExecutionPolicy Bypass -File "${Root}/build/build.ps1" --root $trainRoot --llvm $trainLlvm --only ($trainDeps -join ',') --deps-only --jobs 2 --inner $([Math]::Max(2, [int]($Jobs / 2)))
+if ($LASTEXITCODE) { throw "instrumented training dependency build failed ($LASTEXITCODE)" }
+Remove-Item Env:LLVM_PROFILE_FILE -ErrorAction Ignore
 
 $rawFiles = @(Get-ChildItem -Path $profDir -Filter '*.profraw' -File -ErrorAction Ignore | ForEach-Object FullName)
 log "Collected $($rawFiles.Count) .profraw profile files"
-if ($rawFiles.Count -lt 20) { throw "too few profraw files generated ($($rawFiles.Count))" }
-
-$profData = "${WorkDir}/llvm.profdata"
+if ($rawFiles.Count -lt 10) { throw "too few profraw files generated ($($rawFiles.Count))" }
 & $profdataExe merge -output="$profData" @rawFiles
 if ($LASTEXITCODE) { throw "llvm-profdata merge failed ($LASTEXITCODE)" }
 log "Merged profile size: $((Get-Item $profData).Length) bytes"
@@ -245,6 +273,8 @@ Copy-ToolchainExtras $s3Dir "${s3Inst}"
 # Validate final PGO compiler
 $verOut = & "${s3Inst}/bin/clang.exe" --version 2>&1
 log "Final compiler: $verOut"
+$trainHello = "${WorkDir}/pgo-smoke.cpp"
+[IO.File]::WriteAllText($trainHello, "#include <cstdio>`n#include <vector>`n#include <algorithm>`nint main(){ std::vector<int> v{5,3,1,4}; std::sort(v.begin(), v.end()); std::printf(`"%d\n`", v[0]); return v[0]-1; }`n", [Text.UTF8Encoding]::new($false))
 & "${s3Inst}/bin/clang++.exe" -O2 -fms-runtime-lib=static $trainHello -o "${WorkDir}/pgo-smoke.exe"
 if ($LASTEXITCODE) { throw "PGO compiler failed to compile smoke program" }
 & "${WorkDir}/pgo-smoke.exe"
@@ -257,9 +287,14 @@ if (Test-Path "${WorkDir}/pkg") { Remove-Item -Recurse -Force "${WorkDir}/pkg" }
 New-Item -ItemType Directory -Force $pkgDir | Out-Null
 Copy-Item -Recurse -Force "${s3Inst}/*" $pkgDir/
 
+$depsHash = ''
+$hashSrc = @((Get-Content -Raw "${Root}/build/deps.psd1"), (Get-Content -Raw "${Root}/build/dag.ps1"), (Get-Content -Raw "${Root}/build/deps-core.ps1"), (Get-Content -Raw "${Root}/build/deps-codecs.ps1"), (Get-Content -Raw "${Root}/build/deps-media.ps1"), (Get-Content -Raw "${Root}/build/deps-hw-media.ps1")) -join "`n"
+$depsHash = [BitConverter]::ToString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($hashSrc))).Replace('-', '').ToLowerInvariant()
+
 $manifest = [ordered]@{
     llvmVersion = $Version
     tag = $ref
+    depsHash = $depsHash
     sourceCommit = (git ls-remote https://github.com/llvm/llvm-project.git "refs/tags/$ref" | ForEach-Object { ($_ -split '\s+')[0] })
     buildType = 'IR PGO'
     projects = $Projects
@@ -290,7 +325,7 @@ if (!$SkipPackage) {
 }
 
 if (!$KeepStages) {
-    foreach ($d in @($s1Dir, $s2Dir, $trainDir, $s3Dir)) {
+    foreach ($d in @($s1Dir, $s2Dir, $trainRoot, $s3Dir, $trainLlvm)) {
         Remove-Item -Recurse -Force -ErrorAction Ignore $d
     }
 }

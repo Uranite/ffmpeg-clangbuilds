@@ -2,14 +2,14 @@ name: Build PGO LLVM Toolchain
 
 on:
   schedule:
-    # Weekly on Sunday 02:17 UTC to keep up with latest LLVM point releases
-    - cron: '17 2 * * 0'
+    # Check daily at 03:23 UTC for a new latest LLVM release or dependency changes
+    - cron: '23 3 * * *'
   workflow_dispatch:
     inputs:
-      version:
-        description: 'LLVM version to build (e.g. 23.1.8). Leave empty for latest LLVM release.'
-        type: string
-        default: ''
+      force:
+        description: 'Rebuild even if this LLVM version and dependency hash were already built'
+        type: boolean
+        default: false
       release:
         description: 'Publish compiled PGO LLVM toolchain to GitHub Releases'
         type: boolean
@@ -19,45 +19,103 @@ permissions:
   contents: write
 
 concurrency:
-  group: build-llvm-pgo-${{ inputs.version }}
+  group: build-llvm-pgo
   cancel-in-progress: false
 
 jobs:
+  check-update:
+    name: Check for new LLVM release or dependency change
+    runs-on: ubuntu-latest
+    outputs:
+      should_build: ${{ steps.check.outputs.should_build }}
+      version: ${{ steps.check.outputs.version }}
+      deps_hash: ${{ steps.check.outputs.deps_hash }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check latest LLVM release and dependency hash
+        id: check
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          # Resolve the latest non-prerelease LLVM tag (handles point releases even if GitHub "latest" lags)
+          TAG="$(gh api 'repos/llvm/llvm-project/releases?per_page=30' --jq '[.[] | select(.draft == false and .prerelease == false and (.tag_name | startswith("llvmorg-")))] | .[0].tag_name')"
+          VER="${TAG#llvmorg-}"
+
+          DEPS_HASH="$(sha256sum build/deps.psd1 build/dag.ps1 build/deps-core.ps1 build/deps-codecs.ps1 build/deps-media.ps1 build/deps-hw-media.ps1 | sha256sum | cut -d' ' -f1)"
+
+          echo "Latest LLVM release: $VER"
+          echo "Dependency/build hash: $DEPS_HASH"
+
+          SHOULD="false"
+          if [[ "$FORCE" == "true" ]]; then
+            echo "Force rebuild requested"
+            SHOULD="true"
+          else
+            # Compare with the floating llvm-pgo-latest release's manifest
+            MJSON="$(gh release view llvm-pgo-latest --json assets --jq '.assets[] | select(.name | endswith(".manifest.json")) | .name' 2>/dev/null | head -1 || true)"
+            if [[ -n "$MJSON" ]]; then
+              mkdir -p /tmp/pgo-check
+              gh release download llvm-pgo-latest -p "$MJSON" -D /tmp/pgo-check 2>/dev/null || true
+              if [[ -f "/tmp/pgo-check/$MJSON" ]]; then
+                OLD_VER="$(jq -r '.llvmVersion' "/tmp/pgo-check/$MJSON")"
+                OLD_HASH="$(jq -r '.depsHash // ""' "/tmp/pgo-check/$MJSON")"
+                echo "Previous built LLVM version: $OLD_VER (hash: $OLD_HASH)"
+                if [[ "$OLD_VER" != "$VER" ]]; then
+                  echo "LLVM release changed: $OLD_VER -> $VER"
+                  SHOULD="true"
+                elif [[ "$OLD_HASH" != "$DEPS_HASH" ]]; then
+                  echo "Dependencies or build scripts changed"
+                  SHOULD="true"
+                fi
+              fi
+            else
+              echo "No previous llvm-pgo-latest release found; building initial toolchain"
+              SHOULD="true"
+            fi
+          fi
+
+          echo "should_build=$SHOULD" >> "$GITHUB_OUTPUT"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "deps_hash=$DEPS_HASH" >> "$GITHUB_OUTPUT"
+
   build-llvm:
-    name: Build LLVM with IR PGO (MSVC CRT)
+    name: Build latest LLVM ${{ needs.check-update.outputs.version }} with IR PGO
+    needs: check-update
+    if: needs.check-update.outputs.should_build == 'true'
     runs-on: windows-latest
     timeout-minutes: 350
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Enable long paths and sparse Windows git config
+      - name: Enable long paths and enable LongPathsEnabled
         shell: pwsh
         run: |
           git config --global core.longpaths true
           Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1 -ErrorAction SilentlyContinue
-          $env:PATH = "$env:SystemRoot\System32;$env:PATH" | Out-Null
 
       - name: Free disk space on runner
         shell: pwsh
         run: |
-          # A 3-stage LLVM build needs ~35 GB; clear preinstalled tool caches we never use
-          foreach ($d in @('C:\Android', 'C:\Program Files\Android', 'C:\Program Files\dotnet\sdk', 'C:\Program Files (x86)\dotnet')) {
-            if (Test-Path $d) {
-              Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $d
-            }
+          foreach ($d in @('C:\Android', 'C:\Program Files\Android', 'C:\Program Files (x86)\dotnet\sdk')) {
+            if (Test-Path $d) { Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $d }
           }
-          Get-PSDrive -Name C, D | Select-Object Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB, 1)}} | Format-Table
+          Get-PSDrive -Name C | Select-Object Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB, 1)}} | Format-Table
 
       - name: Run 3-stage LLVM PGO build
         shell: pwsh
+        env:
+          BUILD_VER: ${{ needs.check-update.outputs.version }}
         run: |
-          $argsList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', './build/build-llvm-pgo.ps1', '-Jobs', '4', '-Targets', 'Native')
-          if ('${{ inputs.version }}') { $argsList += @('-Version', '${{ inputs.version }}') }
-          & pwsh @argsList
+          pwsh -NoProfile -ExecutionPolicy Bypass -File './build/build-llvm-pgo.ps1' -Version $env:BUILD_VER -Jobs 4 -Targets Native
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - name: Upload PGO LLVM archives
-        if: success()
         uses: actions/upload-artifact@v7
         with:
           name: llvm-pgo-win64
@@ -69,26 +127,26 @@ jobs:
             artifacts/llvm-pgo-*.manifest.json
           compression-level: 0
 
-      - name: Publish LLVM PGO release
-        if: ${{ success() && (github.event_name == 'workflow_dispatch' && (inputs.release == true || inputs.release == 'true')) || github.event_name == 'schedule' }}
+      - name: Publish versioned LLVM PGO release
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.release == true || inputs.release == 'true' }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VER: ${{ needs.check-update.outputs.version }}
         run: |
           set -euo pipefail
           mkdir -p rel && cd rel
           cp ../artifacts/llvm-pgo-* .
-          VER="$(jq -r '.llvmVersion' pgo-manifest.json)"
           TAG="llvm-pgo-${VER}"
           gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
           gh release create "$TAG" \
             --target "$GITHUB_SHA" \
             --title "LLVM ${VER} PGO Toolchain (Windows x64, MSVC CRT)" \
-            --notes "IR profile-guided optimized LLVM ${VER} (\`clang\`, \`clang++\`, \`lld-link\` and LLVM binutils) compiled natively on Windows against the Microsoft MSVC static CRT (\`/MT\`). Includes compiler-rt builtins/profile libraries so it is drop-in compatible with \`build.ps1 --llvm <dir>\`." \
+            --notes "IR profile-guided optimized LLVM ${VER} (\`clang\`, \`clang++\`, \`lld-link\` and LLVM binutils) compiled natively on Windows against the Microsoft MSVC static CRT (\`/MT\`). Trained on native project dependency builds and includes compiler-rt libraries so it works with \`build.ps1 --llvm <dir>\`." \
             *
 
       - name: Update floating llvm-pgo-latest release
-        if: ${{ success() && github.event_name != 'pull_request' }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.release == true || inputs.release == 'true' }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -96,10 +154,9 @@ jobs:
           set -euo pipefail
           mkdir -p rel-latest && cd rel-latest
           cp ../artifacts/llvm-pgo-* .
-          VER="$(jq -r '.llvmVersion' $(ls llvm-pgo-*.manifest.json | head -1))"
           gh release delete llvm-pgo-latest --yes --cleanup-tag 2>/dev/null || true
           gh release create llvm-pgo-latest \
             --target "$GITHUB_SHA" \
             --title "Latest PGO LLVM Toolchain (Windows x64, MSVC CRT)" \
-            --notes "Latest build of our PGO-optimized LLVM toolchain. Pass the extracted folder to \`build.ps1 --llvm <dir>\`." \
-            *.7z *.zip llvm-pgo-checksums.sha256 $(ls llvm-pgo-*.manifest.json | head -1)
+            --notes "Latest auto-checked PGO LLVM toolchain (rebuilt when a new latest LLVM release or a dependency change is detected). Pass the extracted folder to \`build.ps1 --llvm <dir>\`." \
+            *
