@@ -73,4 +73,4 @@ The FFmpeg build workflow automatically downloads and uses `llvm-pgo-latest` whe
 
 ## License
 
-The build scripts in this repository are MIT licensed (see [LICENSE](LICENSE)). Compiled binaries are subject to the licenses of FFmpeg and their linked libraries (`gpl`, `lgpl`, or `nonfree` depending on the variant).
+This repository is MIT licensed (see [LICENSE](LICENSE)). Compiled binaries are subject to the licenses of FFmpeg and their linked libraries (`gpl`, `lgpl`, or `nonfree` depending on the variant).
