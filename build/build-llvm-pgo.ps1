@@ -7,7 +7,8 @@ param(
     [string]$Targets = 'Native',
     [string]$Projects = 'clang;lld',
     [switch]$KeepStages,
-    [switch]$SkipPackage
+    [switch]$SkipPackage,
+    [switch]$SysDeps
 )
 
 $ErrorActionPreference = 'Stop'
@@ -310,15 +311,17 @@ if (!$SkipPackage) {
     $artDir = "${Root}/artifacts"
     New-Item -ItemType Directory -Force $artDir | Out-Null
     $manifest | ConvertTo-Json -Depth 3 | Set-Content "${artDir}/${pkgName}.manifest.json" -Encoding utf8
-    $sevenZip = $null
-    foreach ($d in (@($env:PATH) + ([Environment]::GetEnvironmentVariable('PATH', 'Machine') -split ';')) | Where-Object { $_ }) {
-        if (Test-Path (Join-Path $d '7z.exe')) { $sevenZip = Join-Path $d '7z.exe'; break }
-    }
-    if (!$sevenZip) { $sevenZip = "${OPT}/tools-bin/7zr.exe" }
-    if (!(Test-Path $sevenZip)) {
-        New-Item -ItemType Directory -Force "${OPT}/tools-bin" | Out-Null
-        & curl.exe -fsSL https://www.7-zip.org/a/7zr.exe -o $sevenZip
-        if ($LASTEXITCODE) { throw "failed to download 7zr.exe" }
+    if ($SysDeps) {
+        $sevenZip = (Get-Command 7z -CommandType Application -ErrorAction Ignore).Source
+        if (!$sevenZip -and (Test-Path 'C:\Program Files\7-Zip\7z.exe')) { $sevenZip = 'C:\Program Files\7-Zip\7z.exe' }
+        if (!$sevenZip) { throw '-SysDeps requires 7-Zip installed on the system (7z.exe not found)' }
+    } else {
+        $sevenZip = "${OPT}/tools-bin/7zr.exe"
+        if (!(Test-Path $sevenZip)) {
+            New-Item -ItemType Directory -Force "${OPT}/tools-bin" | Out-Null
+            & curl.exe -fsSL https://www.7-zip.org/a/7zr.exe -o $sevenZip
+            if ($LASTEXITCODE) { throw "failed to download 7zr.exe" }
+        }
     }
     Push-Location "${WorkDir}/pkg"
     try {

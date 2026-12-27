@@ -48,6 +48,7 @@ Archives (`.7z` by default, plus `*.manifest.json` and `checksums.sha256`) are w
 | `--branch <ref>` | Git branch or tag to build (default: `master`) |
 | `--root <dir>` | Workspace directory override without spaces (default: the repository folder itself) |
 | `--sys-msvc` | Use an existing local Visual Studio + Windows SDK installation |
+| `--sys-deps` | Use system-installed tools where available (7-Zip `7z.exe` from PATH/Program Files for packaging, failing if not installed). By default the script is self-contained and downloads standalone `7zr.exe` into `opt/tools-bin/` |
 | `--lto` | Enable full link-time optimization |
 | `--jobs N` / `--inner N` | Concurrent dependency builds / per-build compile threads |
 | `--enable a,b` / `--disable a,b` | Enable opt-in libraries or turn off specific libraries (and anything depending on them) |
