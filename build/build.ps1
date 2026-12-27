@@ -107,13 +107,12 @@ function opts {
         if ($job -and $i -lt 2) { continue }
         if (!$a.StartsWith('-')) { throw "unexpected argument: $a" }
         $name, $val = $a.TrimStart('-') -split '=', 2
-        if ($name -in 'update', 'clean', 'deps-only', 'ffmpeg-only', 'keep-going', 'toolchain-only', 'native', 'no-native') {
+        if ($name -in 'update', 'clean', 'deps-only', 'ffmpeg-only', 'keep-going', 'toolchain-only', 'no-native') {
             switch ($name) {
                 'update' { $script:UPDATE = $true }
                 'clean' { $o.clean = $true }
                 'deps-only' { $o.depsOnly = $true }
                 'ffmpeg-only' { $o.ffmpegOnly = $true }
-                'native' { $o.native = $true }
                 'no-native' { $o.native = $false }
                 'keep-going' { $o.keepGoing = $true }
                 'toolchain-only' { $o.toolchainOnly = $true }

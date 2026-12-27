@@ -114,7 +114,7 @@ The PowerShell driver uses:
 |---|---|
 | `--variant <name>` | `gpl` (default), `gpl-shared`, `lgpl`, `lgpl-shared`, `nonfree`, `nonfree-shared` |
 | `--branch <ref>` | `master` (default), `release/9.1`, `release/8.1`, or a tag such as `n9.1` |
-| `--native` / `--no-native` | Build for the host CPU with `-march=native` (default on locally; workflows pass `--no-native` so released archives run on any x86-64 CPU) |
+| `--no-native` | Build for generic x86-64 instead of `-march=native` |
 | `--root <dir>` | Workspace root without spaces (defaults to the repository root) |
 | `--only a,b,c` | Build only the listed libraries plus everything they depend on |
 | `--skip a,b` | Skip specific dependencies in the default selection |
