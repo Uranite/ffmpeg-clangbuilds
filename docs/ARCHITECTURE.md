@@ -162,7 +162,7 @@ Applied automatically during the build (`git apply` via `patch_apply`):
 
 ## Post-Build Verification
 
-Before staging completes, builds run two checks:
+Before packaging, builds run two checks:
 
 1. **COFF import audit**: runs `llvm-readobj --coff-imports ffmpeg.exe` to verify only Windows system DLLs are imported (`KERNEL32.dll`, `WS2_32.dll`, `d3d11.dll`, etc.), with zero `libgcc`, `libstdc++-6`, `libwinpthread`, MSYS, or `vcruntime140.dll` dependencies.
 2. **Smoke tests**: executes real encode/decode passes covering FFV1, AAC, SVT-AV1, rav1e, x264, and x265.
@@ -175,9 +175,9 @@ Before staging completes, builds run two checks:
 |---|---|
 | Push / Pull request | `gpl` (`master`), `lgpl` (`master`) |
 | Schedule (daily at 04:37 UTC) | `gpl`, `gpl-shared`, `lgpl`, `lgpl-shared` on `master`; `gpl`, `gpl-shared` on `release/9.1`; `gpl` on `release/8.1` |
-| Manual (`workflow_dispatch`) | Any variant (`gpl`, `gpl-shared`, `lgpl`, `lgpl-shared`, `nonfree`, `nonfree-shared`), branch/tag (`master`, `release/9.1`, `n9.1`, etc.), with a `release` toggle (default on; non-`master` branch and `nonfree` builds are tagged `manual-<branch>-...` and never touch the floating `latest` release), plus `enable`/`disable` library lists |
+| Manual (`workflow_dispatch`) | Any variant (`gpl`, `gpl-shared`, `lgpl`, `lgpl-shared`, `nonfree`, `nonfree-shared`), branch/tag (`master`, `release/9.1`, `n9.1`, etc.), with a `release` toggle (default on; non-`master` branch builds are tagged `manual-<branch>-...` and never touch the floating `latest` release), plus `enable`/`disable` library lists |
 
-After verification and smoke tests pass, `package_ffmpeg` writes a `.7z` archive (using `7z.exe` with `-mx9 -m0=LZMA2`, falling back to Windows 10/11's built-in `System32\tar.exe --format=7zip` if `7z.exe` is unavailable), a `*.manifest.json` (pinned commits of all ~90 dependencies, FFmpeg commit, and Clang version), and `checksums.sha256` into `artifacts/`. Every successful run uploads workflow artifacts. Scheduled runs publish to a dated `autobuild-*` release and update the floating `latest` release. Manual runs (when `release` is enabled, including `nonfree` variants) publish to their own `autobuild-*` or `manual-<branch>-*` release without touching `latest`. Publishing `nonfree` binaries redistributes FDK-AAC, which its license restricts; forks publishing them do so at their own risk.
+After verification and smoke tests pass, `package_ffmpeg` writes a `.7z` archive (using `7z.exe` with `-mx9 -m0=LZMA2`, falling back to Windows 10/11's built-in `System32\tar.exe --format=7zip` if `7z.exe` is unavailable), a `*.manifest.json` (pinned commits of all ~90 dependencies, FFmpeg commit, and Clang version), and `checksums.sha256` into `artifacts/`. Every successful run uploads workflow artifacts. Scheduled runs publish to a dated `autobuild-*` release and update the floating `latest` release. Manual runs (when `release` is enabled) publish to their own `autobuild-*` or `manual-<branch>-*` release without touching `latest`.
 
 ### SVT-AV1-Tritium Auto-Updater
 

@@ -209,7 +209,7 @@ jobs:
           DATE="$(date -u +'%Y-%m-%d %H:%M UTC')"
           if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             TAG="${GITHUB_REF#refs/tags/}"
-          elif [[ "${{ github.event_name }}" == "workflow_dispatch" && ("${{ inputs.branch }}" != "master" || "${{ inputs.variant }}" == nonfree* ) ]]; then
+          elif [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.branch }}" != "master" ]]; then
             SAFE_B="$(echo "${{ inputs.branch }}" | tr '/' '-')"
             TAG="manual-${SAFE_B}-$(date -u +'%Y-%m-%d-%H%M')"
           else
