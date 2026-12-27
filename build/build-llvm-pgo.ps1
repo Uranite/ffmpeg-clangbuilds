@@ -70,13 +70,12 @@ $env:PATH = "${LLVM0}/bin;${OPT}/cmake/bin;${OPT}/ninja;${OPT}/python;${OPT}/nas
 $cmakeExe = "${OPT}/cmake/bin/cmake.exe"
 $llvmSrc = "${srcDir}/llvm"
 
-# HandleLLVMOptions.cmake emits clang-cl style /clang: flags for compiler-rt lookup when building for MSVC ABI;
-# rewrite to GNU-driver compatible -print-libgcc-file-name --rtlib=compiler-rt (accepted by both clang drivers)
+# Adapt MSVC-ABI clang-cl assumptions in HandleLLVMOptions for the GNU clang driver:
+# treat lld via GNU driver as non-lld-link so PGO flags reach the link line, and skip clang-cl /libpath injection
 $hoPath = "${llvmSrc}/cmake/modules/HandleLLVMOptions.cmake"
 $hoText = [IO.File]::ReadAllText($hoPath)
-if ($hoText.Contains('/clang:-print-libgcc-file-name /clang:--rtlib=compiler-rt')) {
-    [IO.File]::WriteAllText($hoPath, $hoText.Replace('/clang:-print-libgcc-file-name /clang:--rtlib=compiler-rt', '-print-libgcc-file-name --rtlib=compiler-rt'), [Text.UTF8Encoding]::new($false))
-}
+$hoNew = $hoText.Replace('set(LINKER_IS_LLD_LINK TRUE)', 'set(LINKER_IS_LLD_LINK FALSE)').Replace('if (CLANG_CL AND (LLVM_BUILD_INSTRUMENTED OR LLVM_USE_SANITIZER))', 'if (FALSE)')
+if ($hoNew -ne $hoText) { [IO.File]::WriteAllText($hoPath, $hoNew, [Text.UTF8Encoding]::new($false)) }
 
 # Minimal static libxml2 (no iconv/lzma/zlib) for llvm-mt only
 $xml2Inst = "${WorkDir}/xml2-min"
