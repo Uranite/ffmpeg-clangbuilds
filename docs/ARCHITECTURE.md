@@ -171,8 +171,8 @@ Before packaging, builds run two checks:
 
 | Trigger | Matrix |
 |---|---|
-| Push / Pull request | `gpl` (`master`), `lgpl` (`master`) |
-| Schedule (daily at 04:37 UTC) | `gpl`, `gpl-shared`, `lgpl`, `lgpl-shared` on FFmpeg `master` |
+| Push / Pull request | `gpl` (`master`) |
+| Schedule (daily at 04:37 UTC) | `gpl` on FFmpeg `master` |
 | Manual (`workflow_dispatch`) | Any variant (`gpl`, `gpl-shared`, `lgpl`, `lgpl-shared`, `nonfree`, `nonfree-shared`), branch/tag (`master`, `release/9.1`, `n9.1`, etc.), with a `release` toggle (default on, publishes only when `branch` is `master` to `autobuild-...-manual` and never touches floating `latest`), plus `enable`/`disable` library lists |
 
 After verification and smoke tests pass, `package_ffmpeg` writes a `.7z` archive, a `*.manifest.json` (pinned commits of all dependencies, FFmpeg commit, and Clang version), and `checksums.sha256` into `<root>/artifacts/` (`.build/artifacts/` by default). It creates the `.7z` using the standalone `7zr.exe` downloaded from `7-zip.org` into `<root>/opt/tools-bin/` so packaging never depends on system packages. Every successful run uploads workflow artifacts. Scheduled runs publish to a dated `autobuild-*` release and update the floating `latest` release. Manual runs publish to `autobuild-*-manual` only when `branch` is `master` (other branches produce workflow artifacts only), without touching `latest`.

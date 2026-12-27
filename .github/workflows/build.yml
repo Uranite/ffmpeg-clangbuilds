@@ -20,7 +20,7 @@ on:
         default: true
         required: false
       variant:
-        description: 'Build only one variant (empty = matrix of gpl, gpl-shared, lgpl, lgpl-shared)'
+        description: 'Variant to build (empty = gpl only)'
         type: choice
         options:
           - ''
@@ -72,15 +72,8 @@ jobs:
           set -euo pipefail
           if [[ "$EVENT" == "workflow_dispatch" && -n "$IN_VARIANT" ]]; then
             mat=$(jq -cn --arg v "$IN_VARIANT" --arg b "${IN_BRANCH:-master}" '[{variant:$v, branch:$b}]')
-          elif [[ "$EVENT" == "push" || "$EVENT" == "pull_request" ]]; then
-            mat='[{"variant":"gpl","branch":"master"},{"variant":"lgpl","branch":"master"}]'
           else
-            mat='[
-              {"variant":"gpl","branch":"master"},
-              {"variant":"gpl-shared","branch":"master"},
-              {"variant":"lgpl","branch":"master"},
-              {"variant":"lgpl-shared","branch":"master"}
-            ]'
+            mat='[{"variant":"gpl","branch":"master"}]'
           fi
           echo "matrix=$mat" >> "$GITHUB_OUTPUT"
 
