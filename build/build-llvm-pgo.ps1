@@ -6,6 +6,8 @@ param(
     [int]$Jobs = 0,
     [string]$Targets = 'Native',
     [string]$Projects = 'clang;lld',
+    [string]$TrainOnly = 'svtav1,dav1d,aom,x264,x265,libvpx,libass,libwebp,libjxl,sdl2,openssl,zlib,zstd',
+    [switch]$FullBootstrap,
     [switch]$KeepStages,
     [switch]$SkipPackage
 )
@@ -35,7 +37,7 @@ log "LLVM PGO build version $Version (targets: $Targets, projects: $Projects, jo
 # stage host tools (LLVM stage-0, MSVC CRT headers/libs, Windows SDK, CMake, Ninja, Python, NASM) and zlib/zstd
 $oldEAP = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
-& pwsh -NoProfile -ExecutionPolicy Bypass -File "${repoRoot}/build/build.ps1" --root $Root --toolchain-only --inner $Jobs --jobs 1
+& pwsh -NoProfile -ExecutionPolicy Bypass -File "${repoRoot}/build/build.ps1" --root $Root --toolchain-only --no-native --inner $Jobs --jobs 1
 $ErrorActionPreference = $oldEAP
 if ($LASTEXITCODE) { throw "toolchain staging failed ($LASTEXITCODE)" }
 
@@ -67,7 +69,6 @@ $env:LIB = @("${OPT}/msvc/lib/x64", "${OPT}/winsdk/lib/ucrt/x64", "${OPT}/winsdk
 $env:PATH = "${LLVM0}/bin;${OPT}/cmake/bin;${OPT}/ninja;${OPT}/python;${OPT}/nasm;${PREFIX}/bin;" + $env:PATH
 
 $cmakeExe = "${OPT}/cmake/bin/cmake.exe"
-$profdataExe = "${LLVM0}/bin/llvm-profdata.exe"
 $llvmSrc = "${srcDir}/llvm"
 
 # HandleLLVMOptions.cmake emits clang-cl style /clang: flags for compiler-rt lookup when building for MSVC ABI;
@@ -111,6 +112,7 @@ function Invoke-CMakeBuild($name, $dir, $extraArgs, $buildTargets) {
         "-Dzstd_LIBRARY=${PREFIX}/lib/zstd.lib",
         '-DLLVM_ENABLE_RPMALLOC=OFF',
         '-DLLVM_INSTALL_TOOLCHAIN_ONLY=ON',
+        '-DCLANG_DEFAULT_LINKER=lld',
         '-DCOMPILER_RT_BUILD_BUILTINS=OFF',
         '-DCOMPILER_RT_BUILD_PROFILE=OFF',
         "-DCMAKE_INSTALL_PREFIX=${WorkDir}/out-$name"
@@ -162,34 +164,49 @@ function Copy-ToolchainExtras($buildDir, $toDir) {
     }
 }
 
-# Stage 1: bootstrap release compiler with MSVC CRT /MT
+# Stage 1: bootstrap release compiler with MSVC CRT /MT (skipped if Stage 0 already matches $Version unless -FullBootstrap)
 $s1Dir = "${WorkDir}/stage1"
-$stage1Flags = @(
-    "-DCMAKE_C_COMPILER=$LLVM0/bin/clang.exe",
-    "-DCMAKE_CXX_COMPILER=$LLVM0/bin/clang++.exe",
-    '-DCMAKE_C_COMPILER_TARGET=x86_64-pc-windows-msvc',
-    '-DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-windows-msvc',
-    '-DCMAKE_C_FLAGS=-O3 -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS',
-    '-DCMAKE_CXX_FLAGS=-O3 -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS',
-    "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static",
-    "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -fms-runtime-lib=static"
-)
-Invoke-CMakeBuild 'stage1' $s1Dir $stage1Flags @('clang', 'lld', 'llvm-ar', 'llvm-lib', 'llvm-config', 'llvm-tblgen', 'clang-tblgen', 'llvm-rc', 'llvm-mt', 'llvm-profdata')
-
 $s1Inst = "${WorkDir}/out-stage1"
-Copy-ToolchainExtras $s1Dir "${s1Inst}"
-$s1Bin = "${s1Dir}/bin"
+$llvm0Ver = if (Test-Path "${LLVM0}/.version") { (Get-Content -Raw "${LLVM0}/.version").Trim() } else { '' }
+$useStage0 = (!$FullBootstrap) -and ($llvm0Ver -eq $Version)
 
-# Stage 2: IR-instrumented compiler built by stage-1 clang
+if ($useStage0) {
+    log "Stage 0 already matches LLVM $Version; skipping Stage 1 bootstrap"
+    $s1Bin = "${LLVM0}/bin"
+    $commonProf = @(
+        "-DCMAKE_C_COMPILER=${s1Bin}/clang.exe",
+        "-DCMAKE_CXX_COMPILER=${s1Bin}/clang++.exe",
+        '-DCMAKE_C_COMPILER_TARGET=x86_64-pc-windows-msvc',
+        '-DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-windows-msvc'
+    )
+} else {
+    $stage1Flags = @(
+        "-DCMAKE_C_COMPILER=$LLVM0/bin/clang.exe",
+        "-DCMAKE_CXX_COMPILER=$LLVM0/bin/clang++.exe",
+        '-DCMAKE_C_COMPILER_TARGET=x86_64-pc-windows-msvc',
+        '-DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-windows-msvc',
+        '-DCMAKE_C_FLAGS=-O3 -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS',
+        '-DCMAKE_CXX_FLAGS=-O3 -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS',
+        "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static",
+        "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -fms-runtime-lib=static"
+    )
+    Invoke-CMakeBuild 'stage1' $s1Dir $stage1Flags @('clang', 'lld', 'llvm-tblgen', 'clang-tblgen', 'llvm-profdata')
+    Copy-ToolchainExtras $s1Dir $s1Inst
+    if (!$KeepStages) { Remove-Item -Recurse -Force -ErrorAction Ignore $s1Dir }
+    $s1Bin = "${s1Inst}/bin"
+    $commonProf = @(
+        "-DCMAKE_C_COMPILER=${s1Bin}/clang.exe",
+        "-DCMAKE_CXX_COMPILER=${s1Bin}/clang++.exe",
+        '-DCMAKE_C_COMPILER_TARGET=x86_64-pc-windows-msvc',
+        '-DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-windows-msvc',
+        "-DLLVM_NATIVE_TOOL_DIR=${s1Bin}"
+    )
+}
+$profdataExe = "${s1Bin}/llvm-profdata.exe"
+
+# Stage 2: IR-instrumented compiler built by stage-1 (or matching stage-0) clang
 $s2Dir = "${WorkDir}/stage2-instrumented"
-$profDir = "${s2Dir}/profiles"
-$commonProf = @(
-    "-DCMAKE_C_COMPILER=${s1Bin}/clang.exe",
-    "-DCMAKE_CXX_COMPILER=${s1Bin}/clang++.exe",
-    "-DCMAKE_C_COMPILER_TARGET=x86_64-pc-windows-msvc",
-    "-DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-windows-msvc",
-    "-DLLVM_NATIVE_TOOL_DIR=${s1Bin}"
-)
+$profDir = "${WorkDir}/profiles"
 $stage2Flags = $commonProf + @(
     '-DLLVM_BUILD_INSTRUMENTED=IR',
     "-DLLVM_PROFILE_DATA_DIR=$profDir",
@@ -198,10 +215,11 @@ $stage2Flags = $commonProf + @(
     "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static",
     "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -fms-runtime-lib=static"
 )
-Invoke-CMakeBuild 'stage2' $s2Dir $stage2Flags @('clang', 'lld', 'opt', 'llvm-readobj', 'llvm-lib', 'llvm-ar', 'llvm-ranlib', 'llvm-nm', 'llvm-rc', 'llvm-strip', 'llvm-strings', 'llvm-objdump', 'llvm-objcopy', 'llvm-dlltool', 'llvm-mt')
+Invoke-CMakeBuild 'stage2' $s2Dir $stage2Flags @('clang', 'lld', 'llvm-readobj', 'llvm-lib', 'llvm-ar', 'llvm-ranlib', 'llvm-nm', 'llvm-rc', 'llvm-strip', 'llvm-strings', 'llvm-objdump', 'llvm-objcopy', 'llvm-dlltool', 'llvm-mt')
 
 $s2Inst = "${WorkDir}/out-stage2"
 Copy-ToolchainExtras $s2Dir "${s2Inst}"
+if (!$KeepStages) { Remove-Item -Recurse -Force -ErrorAction Ignore $s2Dir }
 
 $profData = "${WorkDir}/llvm.profdata"
 
@@ -236,9 +254,11 @@ Copy-Item -Recurse -Force "${s2Inst}" $trainLlvm
 
 $env:PATH = "${LLVM0}/bin;${OPT}/cmake/bin;${OPT}/ninja;${OPT}/python;${OPT}/nasm;" + $env:PATH
 $env:LLVM_PROFILE_FILE = "${profDir}/train_%8m.profraw"
-log "Training PGO on full native project dependency and FFmpeg builds"
-& pwsh -NoProfile -ExecutionPolicy Bypass -File "${repoRoot}/build/build.ps1" --root $trainRoot --llvm $trainLlvm --jobs 2 --inner $([Math]::Max(2, [int]($Jobs / 2))) --no-native
-if ($LASTEXITCODE) { throw "instrumented full training build failed ($LASTEXITCODE)" }
+$trainArgs = @('--root', $trainRoot, '--llvm', $trainLlvm, '--jobs', '2', '--inner', "$([Math]::Max(2, [int]($Jobs / 2)))", '--no-native')
+if ($TrainOnly) { $trainArgs += @('--only', $TrainOnly) }
+log "Training PGO on native project build (only=$(if ($TrainOnly) { $TrainOnly } else { 'all' }))"
+& pwsh -NoProfile -ExecutionPolicy Bypass -File "${repoRoot}/build/build.ps1" @trainArgs
+if ($LASTEXITCODE) { throw "instrumented training build failed ($LASTEXITCODE)" }
 Remove-Item Env:LLVM_PROFILE_FILE -ErrorAction Ignore
 
 $rawFiles = @(Get-ChildItem -Path $profDir -Filter '*.profraw' -File -ErrorAction Ignore | ForEach-Object FullName)
@@ -249,6 +269,10 @@ $profList = "${WorkDir}/profraw.list"
 & $profdataExe merge --sparse=true --input-files="$profList" -output="$profData"
 if ($LASTEXITCODE) { throw "llvm-profdata merge failed ($LASTEXITCODE)" }
 log "Merged profile size: $((Get-Item $profData).Length) bytes"
+
+if (!$KeepStages) {
+    Remove-Item -Recurse -Force -ErrorAction Ignore $s2Inst, $trainRoot, $trainLlvm, $profDir, $profList
+}
 
 # Stage 3: final PGO-optimized compiler
 $s3Dir = "${WorkDir}/stage3-pgo"
@@ -264,13 +288,14 @@ Invoke-CMakeBuild 'stage3' $s3Dir $stage3Flags $finalTools
 
 $s3Inst = "${WorkDir}/out-stage3"
 Copy-ToolchainExtras $s3Dir "${s3Inst}"
+if (!$KeepStages) { Remove-Item -Recurse -Force -ErrorAction Ignore $s3Dir, $s1Inst }
 
 # Validate final PGO compiler
 $verOut = & "${s3Inst}/bin/clang.exe" --version 2>&1
 log "Final compiler: $verOut"
 $trainHello = "${WorkDir}/pgo-smoke.cpp"
 [IO.File]::WriteAllText($trainHello, "#include <cstdio>`n#include <vector>`n#include <algorithm>`nint main(){ std::vector<int> v{5,3,1,4}; std::sort(v.begin(), v.end()); std::printf(`"%d\n`", v[0]); return v[0]-1; }`n", [Text.UTF8Encoding]::new($false))
-& "${s3Inst}/bin/clang++.exe" -O2 -fms-runtime-lib=static $trainHello -o "${WorkDir}/pgo-smoke.exe"
+& "${s3Inst}/bin/clang++.exe" -O2 -fuse-ld=lld -fms-runtime-lib=static $trainHello -o "${WorkDir}/pgo-smoke.exe"
 if ($LASTEXITCODE) { throw "PGO compiler failed to compile smoke program" }
 & "${WorkDir}/pgo-smoke.exe"
 if ($LASTEXITCODE) { throw "PGO-compiled smoke binary failed at runtime" }
@@ -317,7 +342,7 @@ if (!$SkipPackage) {
 }
 
 if (!$KeepStages) {
-    foreach ($d in @($s1Dir, $s2Dir, $trainRoot, $s3Dir, $trainLlvm)) {
+    foreach ($d in @($s1Dir, $s1Inst, $s2Dir, $s2Inst, $trainRoot, $s3Dir, $trainLlvm, $profDir)) {
         Remove-Item -Recurse -Force -ErrorAction Ignore $d
     }
 }

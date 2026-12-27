@@ -65,12 +65,12 @@ The build uses LLVM's `clang`, `lld-link`, and binutils with a minimal isolated 
 
 `.github/workflows/build-llvm-pgo.yml` builds a PGO-optimized LLVM release with IR profile-guided optimization against the MSVC static CRT (`/MT`).
 
-It checks weekly (Mondays at 03:23 UTC) for a new LLVM release and rebuilds only when LLVM is updated. Rebuilds run a 3-stage native PGO pipeline via `build/build-llvm-pgo.ps1` (using the same staged stage-0 compiler, MSVC CRT, and Windows SDK packages as the main builds):
-1. Builds a release `clang` + `lld` from LLVM source.
-2. Builds an instrumented (`-fprofile-generate`) `clang` with stage 1, then runs a full native build of this project (all default dependencies and FFmpeg) with that instrumented compiler in an isolated training root to collect `.profraw` profiles, merged with `llvm-profdata`.
+It checks weekly (Mondays at 03:23 UTC) for a new LLVM release and rebuilds only when LLVM is updated. Rebuilds run an IR PGO pipeline via `build/build-llvm-pgo.ps1`:
+1. Uses stage-0 `clang` directly when it already matches the target LLVM version (or bootstraps a stage-1 `clang` + `lld` from source if needed).
+2. Builds an instrumented (`-fprofile-generate`) `clang` + `lld`, then trains it on a native FFmpeg + core codecs/libraries build in an isolated training root to collect `.profraw` profiles, merged with `llvm-profdata`.
 3. Rebuilds LLVM with `LLVM_PROFDATA_FILE` pointing to that merged profile and packages the result as `.7z`.
 
-To force an immediate rebuild or manual publish, trigger **Build PGO LLVM Toolchain** from the Actions tab (`force` to rebuild without waiting for a change). Published releases are tagged `llvm-pgo-<version>` with a floating `llvm-pgo-latest` release. To build FFmpeg with a PGO compiler produced by this workflow, extract its archive and pass `--llvm <extracted-folder>` to `build.ps1`.
+To force an immediate rebuild or manual publish, trigger **Build PGO LLVM Toolchain** from the Actions tab (`force` to rebuild without waiting for a change). Published releases are tagged `llvm-pgo-<version>` with a floating `llvm-pgo-latest` release. The FFmpeg build workflow automatically uses `llvm-pgo-latest` when available (falling back to official LLVM otherwise); to use it locally, extract the archive and pass `--llvm <extracted-folder>` to `build.ps1`.
 
 ## Acknowledgments
 

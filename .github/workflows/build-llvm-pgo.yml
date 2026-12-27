@@ -98,12 +98,12 @@ jobs:
           }
           Get-PSDrive -Name C | Select-Object Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB, 1)}} | Format-Table
 
-      - name: Run 3-stage LLVM PGO build
+      - name: Run LLVM PGO build
         shell: pwsh
         env:
           BUILD_VER: ${{ needs.check-update.outputs.version }}
         run: |
-          pwsh -NoProfile -ExecutionPolicy Bypass -File './build/build-llvm-pgo.ps1' -Version $env:BUILD_VER -Jobs 4 -Targets Native
+          pwsh -NoProfile -ExecutionPolicy Bypass -File './build/build-llvm-pgo.ps1' -Version $env:BUILD_VER -WorkDir 'C:/llvm-pgo-work' -Jobs 4 -Targets Native
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - name: Upload PGO LLVM archives
@@ -129,11 +129,17 @@ jobs:
           cp ../.build/artifacts/llvm-pgo-* .
           TAG="llvm-pgo-${VER}"
           gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "$TAG" \
-            --target "$GITHUB_SHA" \
-            --title "LLVM ${VER} PGO Toolchain (Windows x64)" \
-            --notes "" \
-            *
+          for i in 1 2 3 4 5 6; do
+            sleep 10
+            if gh release create "$TAG" \
+              --target "$GITHUB_SHA" \
+              --title "LLVM ${VER} PGO Toolchain (Windows x64)" \
+              --notes "" \
+              *; then
+              exit 0
+            fi
+          done
+          exit 1
 
       - name: Update floating llvm-pgo-latest release
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.release == true || inputs.release == 'true' }}
@@ -146,8 +152,14 @@ jobs:
           mkdir -p rel-latest && cd rel-latest
           cp ../.build/artifacts/llvm-pgo-* .
           gh release delete llvm-pgo-latest --yes --cleanup-tag 2>/dev/null || true
-          gh release create llvm-pgo-latest \
-            --target "$GITHUB_SHA" \
-            --title "Latest PGO LLVM Toolchain (Windows x64)" \
-            --notes "LLVM ${VER}" \
-            *
+          for i in 1 2 3 4 5 6; do
+            sleep 10
+            if gh release create llvm-pgo-latest \
+              --target "$GITHUB_SHA" \
+              --title "Latest PGO LLVM Toolchain (Windows x64)" \
+              --notes "LLVM ${VER}" \
+              *; then
+              exit 0
+            fi
+          done
+          exit 1
