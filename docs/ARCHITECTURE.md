@@ -23,7 +23,7 @@ OpenSSL overrides `VC-WIN64A` via OpenSSL's `OPENSSL_LOCAL_CONFIG_DIR` target ho
 
 ### 2. CRT & STL Without Installing Visual Studio
 
-From `https://aka.ms/vs/17/release/channel` (`VisualStudio.vsman`), the toolchain script extracts:
+From `https://aka.ms/vs/stable/channel` (`VisualStudio.vsman`), the toolchain script extracts:
 
 - `Microsoft.VC.<ver>.CRT.Headers.base`
 - `Microsoft.VC.<ver>.CRT.x64.Desktop.base`

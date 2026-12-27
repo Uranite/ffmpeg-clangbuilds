@@ -244,7 +244,7 @@ function install_deps {
     $script:PERL_EXE = find_perl
 
     stage msvc {
-        curl -fsSL https://aka.ms/vs/17/release/channel -o "${CACHE}/fc_vs_channel"
+        curl -fsSL https://aka.ms/vs/stable/channel -o "${CACHE}/fc_vs_channel"
         if ($LASTEXITCODE) { throw "VS channel manifest download failed" }
         $url = ((Get-Content -Raw "${CACHE}/fc_vs_channel" | ConvertFrom-Json -AsHashtable).channelItems | Where-Object id -EQ 'Microsoft.VisualStudio.Manifests.VisualStudio').payloads[0].url
         curl -fsSL $url -o "${CACHE}/fc_vs_manifest"
@@ -256,7 +256,10 @@ function install_deps {
         param($d, $ver)
         foreach ($i in 'CRT.Headers.base', 'CRT.x64.Desktop.base', 'CRT.x64.Store.base', 'Tools.HostX64.TargetX64.base', 'Tools.HostX64.TargetX64.Res.base') {
             $id = "Microsoft.VC.${ver}.${i}"
-            $url = @(($script:VSPKGS | Where-Object id -EQ $id).payloads | Where-Object fileName -In "${id}.vsix", "${id}.enu.vsix")[0].url
+            $cands = @($script:VSPKGS | Where-Object id -EQ $id)
+            $loc = @($cands | Where-Object { $_.language -contains 'en-US' })
+            $pkg = if ($loc.Count) { $loc[0] } else { $cands[0] }
+            $url = @($pkg.payloads | Where-Object fileName -In "${id}.vsix", "${id}.enu.vsix")[0].url
             Remove-Item -Force -ErrorAction Ignore "${d}/vsix.zip"
             curl -fsSL $url -o "${d}/vsix.zip"
             if ($LASTEXITCODE) { throw "MSVC package download failed: $id" }

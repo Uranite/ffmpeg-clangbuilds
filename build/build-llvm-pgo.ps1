@@ -159,10 +159,10 @@ function Invoke-CMakeBuild($name, $dir, $extraArgs, $buildTargets) {
     $hasCF = $false; $hasLD = $false
     for ($i = 0; $i -lt $allArgs.Count; $i++) {
         if ($allArgs[$i].StartsWith('-DCMAKE_C_FLAGS=') -or $allArgs[$i].StartsWith('-DCMAKE_CXX_FLAGS=')) { $allArgs[$i] += ' -DLIBXML_STATIC'; $hasCF = $true }
-        if ($allArgs[$i].StartsWith('-DCMAKE_EXE_LINKER_FLAGS=')) { $allArgs[$i] += ' -lbcrypt'; $hasLD = $true }
+        if ($allArgs[$i].StartsWith('-DCMAKE_EXE_LINKER_FLAGS=')) { $allArgs[$i] += ' -lbcrypt -Wl,/stack:33554432'; $hasLD = $true }
     }
     if (!$hasCF) { $allArgs += '-DCMAKE_C_FLAGS=-DLIBXML_STATIC', '-DCMAKE_CXX_FLAGS=-DLIBXML_STATIC' }
-    if (!$hasLD) { $allArgs += "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static -lbcrypt" }
+    if (!$hasLD) { $allArgs += "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static -lbcrypt -Wl,/stack:33554432" }
     $logFile = "${WorkDir}/configure-$name.log"
     & $cmakeExe @allArgs > $logFile 2>&1
     if ($LASTEXITCODE) { Get-Content $logFile -Tail 40 | ForEach-Object { Write-Host $_ }; throw "[$name] cmake configure failed" }
