@@ -55,7 +55,7 @@ Archives (`.7z`, plus `*.manifest.json` and `checksums.sha256`) are written to `
 Example: build a small subset of dependencies into `prefix/` inside the repository:
 
 ```powershell
-./build/build.ps1 --only zlib,dav1d,opus,svtav1 --deps-only
+./build/build.ps1 --only dav1d,svtav1 --deps-only
 ```
 
 ## Architecture
