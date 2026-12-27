@@ -28,7 +28,7 @@ Builds include roughly 90 Windows-compatible libraries, notably:
 - **Hardware Acceleration:** NVENC / NVDEC / CUVID, Intel QSV (`libvpl`), AMD AMF, Vulkan (`libplacebo`, `shaderc`), D3D11, OpenCL
 - **Audio, Subtitles & Media:** Opus, Vorbis, LAME, libass (with DirectWrite), libjxl, libwebp, libbluray, DVD support, Schannel/OpenSSL, SRT, SDL2 (`ffplay`), AviSynth and VapourSynth headers
 
-See `build/deps.psd1` or a release's `*.manifest.json` for the complete list of pinned dependencies, and `patches/` for applied patches.
+See `build/deps.psd1` for the complete list of pinned dependencies, and `patches/` for applied patches.
 
 ## Building Locally
 
