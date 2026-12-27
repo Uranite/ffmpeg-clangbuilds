@@ -141,7 +141,7 @@ Dependency pins live in `build/deps.psd1`.
 - **Video**: SVT-AV1-Tritium (with `libsvtav1` fractional CRF, preset `-4`, YUV444, and `LENGTH=` Y4M patches), dav1d, libaom (+ VMAF), libvpx, libtheora, x264, x265 (8/10/12-bit merged), rav1e, VVenC, Kvazaar, davs2, xavs2, uavs3d, LCEVCdec, OpenAPV
 - **Audio & DSP**: libopus, libvorbis, LAME (`libmp3lame`), TwoLAME, OpenCore AMR, libopenmpt, game-music-emu, libsoxr, libsamplerate, rubberband (without libsndfile), FFTW3, chromaprint, OpenAL, `fdk-aac` (`nonfree` variants only, with `--enable-nonfree`)
 - **Subtitles**: libass (+ FreeType, HarfBuzz, Fontconfig, FRIBIDI, libunibreak; DirectWrite enabled), libaribb24, libaribcaption, libzvbi (teletext)
-- **Images & filters**: libjxl, libwebp, libzimg, libvidstab, frei0r, LV2/lilv chain
+- **Images & filters**: libjxl, libwebp, libzimg, libvidstab, LV2/lilv chain (plus frei0r as an opt-in dependency via `--enable frei0r` or `--only frei0r`, which bundles its plugin DLLs when built)
 - **Hardware acceleration & frame servers**: `nv-codec-headers` (`ffnvcodec`, NVENC, NVDEC, CUVID), Intel `libvpl` (QSV), AMF, OpenCL (headers + static ICD loader), Vulkan (Vulkan-Headers + runtime-loaded `vulkan.lib` shim + shaderc/glslc + libplacebo D3D11/Vulkan), SDL2 (`ffplay`), AviSynth headers, VapourSynth headers
 - **Networking, optical media & core**: OpenSSL, Schannel (`--enable-schannel`), SRT, libssh, librist (+ mbedTLS), libcurl (with nghttp2, nghttp3, ngtcp2, and libpsl on FFmpeg 9.1+/master), libbluray (+ libudfread), DVD-Read / DVD-Nav / libdvdcss, libxml2, xz (`--enable-lzma`), zlib, iconv, snappy, libzmq
 

@@ -105,7 +105,7 @@ function Get-Dag {
     & $add 'dvd-read' 'build_dvd_read' @('dvd-css') @('--enable-libdvdread') 'gpl' 700
     & $add 'dvd-nav' 'build_dvd_nav' @('dvd-read') @('--enable-libdvdnav') 'gpl' 700
     & $add 'libbluray' 'build_libbluray' @('libxml2', 'fontconfig', 'freetype', 'libudfread') @('--enable-libbluray')
-    & $add 'frei0r' 'build_frei0r' @() @('--enable-frei0r') 'gpl' 500
+    & $add 'frei0r' 'build_frei0r' @() @('--enable-frei0r') 'gpl' 500 $true
     & $add 'libxvid' 'build_libxvid' @() @('--enable-libxvid') 'gpl'
 
     & $add 'lv2' 'build_lv2' @() @()

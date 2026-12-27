@@ -519,6 +519,10 @@ function package_ffmpeg {
     Copy-Item "${ffDir}/README.md" "${pkgRoot}/doc/" -Force -ErrorAction Ignore
     Copy-Item "${ffDir}/LICENSE.md" "${pkgRoot}/doc/" -Force -ErrorAction Ignore
     & "${STAGE}/bin/ffmpeg.exe" -hide_banner -buildconf | Set-Content "${pkgRoot}/doc/buildconf.txt" -Encoding utf8
+    $pkgSel = Select-DagTasks $DAG $script:OPTS $script:VARIANT_INFO $script:FFVER
+    if ($pkgSel.ContainsKey('frei0r') -and (Test-Path "${ROOT}/plugins/frei0r-1")) {
+        Copy-Item "${ROOT}/plugins/frei0r-1" "${pkgRoot}/bin/frei0r-1" -Recurse -Force
+    }
 
     $outDir = "${ROOT}/artifacts"
     New-Item -ItemType Directory -Force $outDir | Out-Null

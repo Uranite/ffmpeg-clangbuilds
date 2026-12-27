@@ -101,8 +101,8 @@
     'dvd-read'    = @{ Repo = 'https://code.videolan.org/videolan/libdvdread.git'; Commit = '0f30df53125b564ef45903714403ce0a1e6c5e9e' }
     'dvd-nav'     = @{ Repo = 'https://code.videolan.org/videolan/libdvdnav.git'; Commit = '8147ccd35e5aae4afdd21171cf7b6b4d8f179d28' }
     libbluray     = @{ Repo = 'https://code.videolan.org/videolan/libbluray.git'; Commit = '4613535451af402c6d72665e8cd88be1b29c9158' }
-    frei0r        = @{ Repo = 'https://github.com/dyne/frei0r.git'; Commit = 'f09dad3aeb8160244febac49589e47a1513549d4' }
     libxvid       = @{ Url = 'https://downloads.xvid.com/downloads/xvidcore-1.3.7.tar.gz'; Strip = 'xvidcore' }
+    frei0r        = @{ Repo = 'https://github.com/dyne/frei0r.git'; Commit = 'f09dad3aeb8160244febac49589e47a1513549d4' }
 
     lv2           = @{ Repo = 'https://github.com/lv2/lv2.git'; Commit = '3c57dae600a5ad8d05acd53ee3490f7d91cb7be6' }
     serd          = @{ Repo = 'https://github.com/drobilla/serd.git'; Commit = 'b621b0bc790d1e8102d3138ead16b974ddda8432' }
