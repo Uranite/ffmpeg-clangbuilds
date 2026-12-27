@@ -14,7 +14,7 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 
 $repoRoot = (Split-Path $PSScriptRoot).Replace('\', '/')
-if (!$Root) { $Root = $repoRoot }
+if (!$Root) { $Root = "${repoRoot}/.build" }
 $Root = $Root.Replace('\', '/').TrimEnd('/')
 if ($Root -match '\s') { throw "Root path must not contain spaces: $Root" }
 if (!$WorkDir) { $WorkDir = "${Root}/llvm-pgo-work" }
@@ -34,7 +34,7 @@ log "LLVM PGO build version $Version (targets: $Targets, projects: $Projects, jo
 # stage host tools (LLVM stage-0, MSVC CRT headers/libs, Windows SDK, CMake, Ninja, Python, NASM) and zlib/zstd
 $oldEAP = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
-& pwsh -NoProfile -ExecutionPolicy Bypass -File "${Root}/build/build.ps1" --toolchain-only --inner $Jobs --jobs 1
+& pwsh -NoProfile -ExecutionPolicy Bypass -File "${repoRoot}/build/build.ps1" --root $Root --toolchain-only --inner $Jobs --jobs 1
 $ErrorActionPreference = $oldEAP
 if ($LASTEXITCODE) { throw "toolchain staging failed ($LASTEXITCODE)" }
 
@@ -227,7 +227,7 @@ Copy-Item -Recurse -Force "${s2Inst}" $trainLlvm
 $env:PATH = "${LLVM0}/bin;${OPT}/cmake/bin;${OPT}/ninja;${OPT}/python;${OPT}/nasm;" + $env:PATH
 $env:LLVM_PROFILE_FILE = "${profDir}/train_%p_%m.profraw"
 log "Training PGO on full native project dependency and FFmpeg builds"
-& pwsh -NoProfile -ExecutionPolicy Bypass -File "${Root}/build/build.ps1" --root $trainRoot --llvm $trainLlvm --jobs 2 --inner $([Math]::Max(2, [int]($Jobs / 2))) --no-native
+& pwsh -NoProfile -ExecutionPolicy Bypass -File "${repoRoot}/build/build.ps1" --root $trainRoot --llvm $trainLlvm --jobs 2 --inner $([Math]::Max(2, [int]($Jobs / 2))) --no-native
 if ($LASTEXITCODE) { throw "instrumented full training build failed ($LASTEXITCODE)" }
 Remove-Item Env:LLVM_PROFILE_FILE -ErrorAction Ignore
 
@@ -271,7 +271,7 @@ New-Item -ItemType Directory -Force $pkgDir | Out-Null
 Copy-Item -Recurse -Force "${s3Inst}/*" $pkgDir/
 
 $depsHash = ''
-$hashSrc = @((Get-Content -Raw "${Root}/build/deps.psd1"), (Get-Content -Raw "${Root}/build/dag.ps1"), (Get-Content -Raw "${Root}/build/deps-core.ps1"), (Get-Content -Raw "${Root}/build/deps-codecs.ps1"), (Get-Content -Raw "${Root}/build/deps-media.ps1"), (Get-Content -Raw "${Root}/build/deps-hw-media.ps1")) -join "`n"
+$hashSrc = @((Get-Content -Raw "${repoRoot}/build/deps.psd1"), (Get-Content -Raw "${repoRoot}/build/dag.ps1"), (Get-Content -Raw "${repoRoot}/build/deps-core.ps1"), (Get-Content -Raw "${repoRoot}/build/deps-codecs.ps1"), (Get-Content -Raw "${repoRoot}/build/deps-media.ps1"), (Get-Content -Raw "${repoRoot}/build/deps-hw-media.ps1")) -join "`n"
 $depsHash = [BitConverter]::ToString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($hashSrc))).Replace('-', '').ToLowerInvariant()
 
 $manifest = [ordered]@{

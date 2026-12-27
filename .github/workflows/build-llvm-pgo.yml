@@ -121,9 +121,9 @@ jobs:
           name: llvm-pgo-win64
           overwrite: true
           path: |
-            artifacts/llvm-pgo-*.7z
-            artifacts/llvm-pgo-checksums.sha256
-            artifacts/llvm-pgo-*.manifest.json
+            .build/artifacts/llvm-pgo-*.7z
+            .build/artifacts/llvm-pgo-checksums.sha256
+            .build/artifacts/llvm-pgo-*.manifest.json
           compression-level: 0
 
       - name: Publish versioned LLVM PGO release
@@ -135,7 +135,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p rel && cd rel
-          cp ../artifacts/llvm-pgo-* .
+          cp ../.build/artifacts/llvm-pgo-* .
           TAG="llvm-pgo-${VER}"
           gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
           gh release create "$TAG" \
@@ -152,7 +152,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p rel-latest && cd rel-latest
-          cp ../artifacts/llvm-pgo-* .
+          cp ../.build/artifacts/llvm-pgo-* .
           gh release delete llvm-pgo-latest --yes --cleanup-tag 2>/dev/null || true
           gh release create llvm-pgo-latest \
             --target "$GITHUB_SHA" \

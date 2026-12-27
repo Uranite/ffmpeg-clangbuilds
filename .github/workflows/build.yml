@@ -131,8 +131,8 @@ jobs:
         with:
           name: logs-${{ matrix.variant }}-${{ steps.slug.outputs.name }}
           path: |
-            logs/*.log
-            src/ffmpeg/ffbuild/config.log
+            .build/logs/*.log
+            .build/src/ffmpeg/ffbuild/config.log
           if-no-files-found: ignore
 
       - name: Upload build artifacts
@@ -142,8 +142,8 @@ jobs:
           name: wf-artifact-${{ steps.slug.outputs.name }}
           overwrite: true
           path: |
-            artifacts/*.7z
-            artifacts/*.manifest.json
+            .build/artifacts/*.7z
+            .build/artifacts/*.manifest.json
           compression-level: 0
 
   release:
@@ -166,7 +166,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cd artifacts
+          cd .build/artifacts
           ls -la
           sha256sum *.7z > checksums.sha256
 
@@ -209,7 +209,7 @@ jobs:
           else
             TAG="autobuild-$(date -u +'%Y-%m-%d-%H%M')"
           fi
-          cd artifacts
+          cd .build/artifacts
           gh release create "$TAG" --target "${GITHUB_SHA}" --title "FFmpeg native Windows build $DATE ($TAG)" --notes-file ../notes.md *.7z checksums.sha256 *.manifest.json
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
 
@@ -220,7 +220,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          cd artifacts
+          cd .build/artifacts
           gh release delete --cleanup-tag --yes latest || true
           for i in 1 2 3 4 5 6; do
             sleep 10

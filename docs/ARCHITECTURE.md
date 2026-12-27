@@ -115,7 +115,7 @@ The PowerShell driver uses:
 | `--variant <name>` | `gpl` (default), `gpl-shared`, `lgpl`, `lgpl-shared`, `nonfree`, `nonfree-shared` |
 | `--branch <ref>` | `master` (default), `release/9.1`, `release/8.1`, or a tag such as `n9.1` |
 | `--no-native` | Build for generic x86-64 instead of `-march=native` |
-| `--root <dir>` | Workspace root without spaces (defaults to the repository root) |
+| `--root <dir>` | Workspace root without spaces (defaults to `.build/` inside the repository) |
 | `--only a,b,c` | Build only the listed libraries plus everything they depend on |
 | `--skip a,b` | Skip specific dependencies in the default selection |
 | `--enable a,b` / `--disable a,b` | Enable opt-in libraries (like `whisper`) or turn off specific libraries (turning off a library also skips libraries that depend on it and excludes their FFmpeg flags) |
@@ -175,7 +175,7 @@ Before packaging, builds run two checks:
 | Schedule (daily at 04:37 UTC) | `gpl`, `gpl-shared`, `lgpl`, `lgpl-shared` on FFmpeg `master` |
 | Manual (`workflow_dispatch`) | Any variant (`gpl`, `gpl-shared`, `lgpl`, `lgpl-shared`, `nonfree`, `nonfree-shared`), branch/tag (`master`, `release/9.1`, `n9.1`, etc.), with a `release` toggle (default on, publishes only when `branch` is `master` to `autobuild-...-manual` and never touches floating `latest`), plus `enable`/`disable` library lists |
 
-After verification and smoke tests pass, `package_ffmpeg` writes a `.7z` archive, a `*.manifest.json` (pinned commits of all dependencies, FFmpeg commit, and Clang version), and `checksums.sha256` into `artifacts/`. It creates the `.7z` using the standalone `7zr.exe` downloaded from `7-zip.org` into `<root>/opt/tools-bin/` so packaging never depends on system packages. Every successful run uploads workflow artifacts. Scheduled runs publish to a dated `autobuild-*` release and update the floating `latest` release. Manual runs publish to `autobuild-*-manual` only when `branch` is `master` (other branches produce workflow artifacts only), without touching `latest`.
+After verification and smoke tests pass, `package_ffmpeg` writes a `.7z` archive, a `*.manifest.json` (pinned commits of all dependencies, FFmpeg commit, and Clang version), and `checksums.sha256` into `<root>/artifacts/` (`.build/artifacts/` by default). It creates the `.7z` using the standalone `7zr.exe` downloaded from `7-zip.org` into `<root>/opt/tools-bin/` so packaging never depends on system packages. Every successful run uploads workflow artifacts. Scheduled runs publish to a dated `autobuild-*` release and update the floating `latest` release. Manual runs publish to `autobuild-*-manual` only when `branch` is `master` (other branches produce workflow artifacts only), without touching `latest`.
 
 ### SVT-AV1-Tritium Auto-Updater
 

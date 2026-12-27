@@ -38,7 +38,7 @@ See `build/deps.psd1` for the complete list of pinned dependencies, and `patches
 ./build/build.ps1 --variant gpl --branch master
 ```
 
-Archives (`.7z`, plus `*.manifest.json` and `checksums.sha256`) are written to `artifacts/` inside the repository.
+Archives (`.7z`, plus `*.manifest.json` and `checksums.sha256`) are written to `.build/artifacts/`. All intermediate build folders (`opt/`, `src/`, `prefix/`, `cache/`, etc.) live inside `.build/` so the repository root stays clean.
 
 ### Common Options
 
@@ -47,7 +47,7 @@ Archives (`.7z`, plus `*.manifest.json` and `checksums.sha256`) are written to `
 | `--variant <name>` | `gpl` (default), `gpl-shared`, `lgpl`, `lgpl-shared`, `nonfree`, `nonfree-shared` |
 | `--branch <ref>` | Git branch or tag to build (default: `master`) |
 | `--no-native` | Build for generic x86-64 instead of `-march=native` |
-| `--root <dir>` | Workspace directory override without spaces (default: the repository folder itself) |
+| `--root <dir>` | Workspace directory override without spaces (default: `.build/` inside the repository) |
 | `--jobs N` / `--inner N` | Concurrent dependency builds / per-build compile threads |
 | `--enable a,b` / `--disable a,b` | Enable opt-in libraries (`whisper`, `frei0r`, etc.) or turn off specific libraries (and anything depending on them) |
 | `--deps-only` / `--ffmpeg-only` | Build only dependencies, or build FFmpeg against an existing prefix |

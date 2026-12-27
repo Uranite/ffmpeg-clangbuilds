@@ -77,7 +77,7 @@ function opts {
         variant   = 'gpl'
         branch    = 'master'
         repo      = $PINS.Ffmpeg.Repo
-        root      = $script:ROOT_DIR
+        root      = "${script:ROOT_DIR}/.build"
         only      = ''
         skip      = ''
         enable    = ''
