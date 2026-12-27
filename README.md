@@ -24,7 +24,7 @@ In `*-shared` builds, third-party libraries remain statically linked into the FF
 
 Builds include roughly 90 Windows-compatible libraries, notably:
 
-- **Video:** SVT-AV1-Tritium (with fractional CRF, preset `-4`, YUV444, and Y4M `LENGTH=` patches), dav1d, libaom (+ VMAF), x264, x265 (8/10/12-bit), rav1e, libvpx, VVenC, Kvazaar
+- **Video:** SVT-AV1-Tritium, dav1d, libaom, x264, x265 (8/10/12-bit), rav1e, libvpx, VVenC, Kvazaar
 - **Hardware Acceleration:** NVENC / NVDEC / CUVID, Intel QSV (`libvpl`), AMD AMF, Vulkan (`libplacebo`, `shaderc`), D3D11, OpenCL
 - **Audio, Subtitles & Media:** Opus, Vorbis, LAME, libass (with DirectWrite), libjxl, libwebp, libbluray, DVD support, Schannel/OpenSSL, SRT, SDL2 (`ffplay`), AviSynth and VapourSynth headers
 
