@@ -75,7 +75,7 @@ jobs:
           echo "version=$VER" >> "$GITHUB_OUTPUT"
 
   build-llvm:
-    name: Build latest LLVM ${{ needs.check-update.outputs.version }} with IR PGO
+    name: Build LLVM ${{ needs.check-update.outputs.version }} with IR PGO
     needs: check-update
     if: needs.check-update.outputs.should_build == 'true'
     runs-on: windows-latest
