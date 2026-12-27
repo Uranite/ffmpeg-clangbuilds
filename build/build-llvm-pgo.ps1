@@ -265,8 +265,8 @@ $stage2Flags = $commonProf + @(
     '-DLLVM_BUILD_INSTRUMENTED=IR',
     "-DLLVM_PROFILE_DATA_DIR=$profDir",
     '-DLLVM_PARALLEL_LINK_JOBS=2',
-    '-DCMAKE_C_FLAGS=-O2 -flto=thin -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS -Wno-everything',
-    '-DCMAKE_CXX_FLAGS=-O2 -flto=thin -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS -Wno-everything',
+    '-DCMAKE_C_FLAGS=-O3 -flto=thin -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS -Wno-everything',
+    '-DCMAKE_CXX_FLAGS=-O3 -flto=thin -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS -Wno-everything',
     "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -flto=thin -fms-runtime-lib=static",
     "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -flto=thin -fms-runtime-lib=static"
 )
