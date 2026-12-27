@@ -264,10 +264,11 @@ $profDir = "${WorkDir}/profiles"
 $stage2Flags = $commonProf + @(
     '-DLLVM_BUILD_INSTRUMENTED=IR',
     "-DLLVM_PROFILE_DATA_DIR=$profDir",
-    '-DCMAKE_C_FLAGS=-O2 -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS -Wno-everything',
-    '-DCMAKE_CXX_FLAGS=-O2 -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS -Wno-everything',
-    "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static",
-    "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -fms-runtime-lib=static"
+    '-DLLVM_PARALLEL_LINK_JOBS=2',
+    '-DCMAKE_C_FLAGS=-O2 -flto=thin -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS -Wno-everything',
+    '-DCMAKE_CXX_FLAGS=-O2 -flto=thin -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS -Wno-everything',
+    "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -flto=thin -fms-runtime-lib=static",
+    "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -flto=thin -fms-runtime-lib=static"
 )
 Invoke-CMakeBuild 'stage2' $s2Dir $stage2Flags @('clang', 'lld', 'opt', 'llvm-readobj', 'llvm-lib', 'llvm-ar', 'llvm-ranlib', 'llvm-nm', 'llvm-rc', 'llvm-mt', 'llvm-strip', 'llvm-strings', 'llvm-objdump', 'llvm-objcopy', 'llvm-dlltool')
 
@@ -332,10 +333,11 @@ if (!$KeepStages) {
 $s3Dir = "${WorkDir}/stage3-pgo"
 $stage3Flags = $commonProf + @(
     "-DLLVM_PROFDATA_FILE=$profData",
-    '-DCMAKE_C_FLAGS=-O3 -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS -Wno-everything -Wno-backend-plugin',
-    '-DCMAKE_CXX_FLAGS=-O3 -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS -Wno-everything -Wno-backend-plugin',
-    "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static",
-    "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -fms-runtime-lib=static"
+    '-DLLVM_PARALLEL_LINK_JOBS=2',
+    '-DCMAKE_C_FLAGS=-O3 -flto=thin -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS -Wno-everything -Wno-backend-plugin',
+    '-DCMAKE_CXX_FLAGS=-O3 -flto=thin -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS -Wno-everything -Wno-backend-plugin',
+    "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -flto=thin -fms-runtime-lib=static",
+    "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -flto=thin -fms-runtime-lib=static"
 )
 $finalTools = @('clang', 'lld', 'llvm-ar', 'llvm-lib', 'llvm-nm', 'llvm-ranlib', 'llvm-strip', 'llvm-rc', 'llvm-mt', 'llvm-profdata', 'llvm-strings', 'llvm-objcopy', 'llvm-objdump', 'llvm-dlltool', 'llvm-readobj', 'llvm-link', 'opt', 'llvm-config', 'llvm-tblgen', 'clang-tblgen')
 Invoke-CMakeBuild 'stage3' $s3Dir $stage3Flags $finalTools
