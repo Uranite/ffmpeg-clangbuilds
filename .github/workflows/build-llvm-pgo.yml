@@ -149,5 +149,5 @@ jobs:
           gh release create llvm-pgo-latest \
             --target "$GITHUB_SHA" \
             --title "Latest PGO LLVM Toolchain (Windows x64)" \
-            --notes "LLVM ${VER}. Extract and pass the toolchain folder to \`build.ps1\` via \`--llvm <dir>\`." \
+            --notes "LLVM ${VER}" \
             *
