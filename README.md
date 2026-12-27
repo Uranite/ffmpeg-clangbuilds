@@ -35,7 +35,7 @@ See `build/deps.psd1` or a release's `*.manifest.json` for the complete list of 
 **Requirements:** PowerShell 7.4+ and Git for Windows. Visual Studio does not need to be installed: the build script fetches official LLVM releases alongside MSVC and Windows SDK packages into an isolated workspace inside the repository folder (all build and staging directories are gitignored). Nothing is installed system-wide.
 
 ```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File build\build.ps1 --variant gpl --branch master
+./build/build.ps1 --variant gpl --branch master
 ```
 
 Archives (`.7z` by default, plus `*.manifest.json` and `checksums.sha256`) are written to `artifacts/` inside the repository.
@@ -47,7 +47,6 @@ Archives (`.7z` by default, plus `*.manifest.json` and `checksums.sha256`) are w
 | `--variant <name>` | `gpl` (default), `gpl-shared`, `lgpl`, `lgpl-shared`, `nonfree`, `nonfree-shared` |
 | `--branch <ref>` | Git branch or tag to build (default: `master`) |
 | `--root <dir>` | Workspace directory override without spaces (default: the repository folder itself) |
-| `--lto` | Enable full link-time optimization |
 | `--jobs N` / `--inner N` | Concurrent dependency builds / per-build compile threads |
 | `--enable a,b` / `--disable a,b` | Enable opt-in libraries (`whisper`, `frei0r`, etc.) or turn off specific libraries (and anything depending on them). `frei0r` (GPL variants) bundles its plugin DLLs under `bin/frei0r-1/` when enabled |
 | `--deps-only` / `--ffmpeg-only` | Build only dependencies, or build FFmpeg against an existing prefix |
@@ -56,7 +55,7 @@ Archives (`.7z` by default, plus `*.manifest.json` and `checksums.sha256`) are w
 Example: build a small subset of dependencies into `prefix/` inside the repository:
 
 ```powershell
-pwsh -File build\build.ps1 --only zlib,dav1d,opus,svtav1 --deps-only
+./build/build.ps1 --only zlib,dav1d,opus,svtav1 --deps-only
 ```
 
 ## Architecture
