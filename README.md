@@ -69,7 +69,7 @@ The FFmpeg build workflow automatically downloads and uses `llvm-pgo-latest` whe
 
 ## Acknowledgments
 
-- [`xav`](https://github.com/emrakyz/xav), a great source of inspiration for the native Windows PowerShell build script architecture.
+- [xav](https://github.com/emrakyz/xav), a great source of inspiration for the native Windows PowerShell build script architecture.
 
 ## License
 
