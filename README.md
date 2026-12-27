@@ -2,7 +2,7 @@
 
 Native Windows x64 builds of FFmpeg compiled with Clang on Windows, rather than cross-compiled from Linux or built with MinGW.
 
-Binaries link the MSVC C/C++ runtime statically (`/MT`) instead of MinGW's CRT, libstdc++, or winpthreads.
+Compiling with Clang instead of GCC (which MinGW builds use) delivers faster video encoding and decoding performance, and you can optionally build a profile-guided (PGO) optimized Clang toolchain with this repository's workflow. Binaries link the MSVC C/C++ runtime statically (`/MT`) instead of MinGW's CRT, libstdc++, or winpthreads.
 
 ## Releases & Variants
 
