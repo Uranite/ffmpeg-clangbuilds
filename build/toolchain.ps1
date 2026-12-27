@@ -477,6 +477,7 @@ function setup_env {
     $env:RC = "$LLVM_DIR/bin/llvm-rc.exe"
 
     $base = '-O3 -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS -D_CRT_NONSTDC_NO_WARNINGS -D_CRT_NONSTDC_NO_DEPRECATE -DNDEBUG'
+    if ($script:OPTS.native) { $base += ' -march=native -mtune=native' }
     $env:COMMON_CFLAGS = $base
     $env:CFLAGS = $base
     $env:CXXFLAGS = $base
