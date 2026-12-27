@@ -164,7 +164,7 @@ jobs:
           sha256sum *.7z > checksums.sha256
 
           {
-            echo "## ffmpeg-clangbuild native Windows builds (Clang + MSVC/UCRT, built on windows-latest)"
+            echo "## ffmpeg-clangbuilds native Windows builds (Clang + MSVC/UCRT, built on windows-latest)"
             echo
             echo "Built 100% natively on Windows with LLVM \`clang\`/\`clang++\`, \`lld-link\`, \`llvm-ar\` and Microsoft MSVC static CRT (\`/MT\` / \`libcmt\`/\`libcpmt\`) and Windows SDK headers/libs."
             echo
