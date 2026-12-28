@@ -90,7 +90,7 @@ function build_svtav1 {
 function build_davs2 {
     enter_src 'davs2'; $s = $script:SRC_DIR
     $cfg = "${s}/build/linux/configure"
-    $t = (Get-Content -Raw $cfg).Replace('host=`${BUILDPATH}/config.sub $host`', 'host=x86_64-w64-mingw32') -replace 'EGIB', 'bss' -replace 'naidnePF', 'bss'
+    $t = (Get-Content -Raw $cfg).Replace('host=`${BUILDPATH}/config.sub $host`', 'host=x86_64-w64-mingw32').Replace('$CC $CFLAGS conftest.c -c -o conftest.o', '$CC $CFLAGS -fno-lto conftest.c -c -o conftest.o') -replace 'EGIB', 'bss' -replace 'naidnePF', 'bss'
     [IO.File]::WriteAllText($cfg, $t, [Text.UTF8Encoding]::new($false))
     Clear-GnuWl $cfg
     $nr = 'AUTOCONF=: AUTOHEADER=: AUTOMAKE=: ACLOCAL=: AUTORECONF=: LIBTOOLIZE=:'
@@ -106,7 +106,7 @@ function build_davs2 {
 function build_xavs2 {
     enter_src 'xavs2'; $s = $script:SRC_DIR
     $cfg = "${s}/build/linux/configure"
-    $t = (Get-Content -Raw $cfg).Replace('host=`${BUILDPATH}/config.sub $host`', 'host=x86_64-w64-mingw32') -replace 'EGIB', 'bss' -replace 'naidnePF', 'bss'
+    $t = (Get-Content -Raw $cfg).Replace('host=`${BUILDPATH}/config.sub $host`', 'host=x86_64-w64-mingw32').Replace('$CC $CFLAGS conftest.c -c -o conftest.o', '$CC $CFLAGS -fno-lto conftest.c -c -o conftest.o') -replace 'EGIB', 'bss' -replace 'naidnePF', 'bss'
     [IO.File]::WriteAllText($cfg, $t, [Text.UTF8Encoding]::new($false))
     Clear-GnuWl $cfg
     $ih = "${s}/source/common/vec/intrinsic.h"
