@@ -6,7 +6,7 @@ $script:TOOLS = [ordered]@{
     ninja        = 'https://github.com/ninja-build/ninja/releases/download/v{0}/ninja-win.zip', '', '(.+)'
     meson        = 'https://github.com/mesonbuild/meson/releases/download/{0}/meson-{0}-64.msi', 'bin'
     pkgconf      = 'https://github.com/pkgconf/pkgconf/releases/download/pkgconf-{0}/pkgconf-x64-{0}.msi', 'bin', '', '3.0.11'
-    python       = 'https://www.python.org/ftp/python/{0}/python-{0}-embed-amd64.zip', '', '(.+)', '3.13.5'
+    python       = 'https://www.python.org/ftp/python/{0}/python-{0}-embed-amd64.zip', '', '(.+)', '3.15.3'
     rustup       = 'https://static.rust-lang.org/rustup/archive/{0}/x86_64-pc-windows-msvc/rustup-init.exe', ''
 }
 $script:LLVM_EXES = -split 'clang clang++ lld-link llvm-ar llvm-lib llvm-nm llvm-ranlib llvm-strip llvm-rc llvm-mt llvm-profdata llvm-strings llvm-objcopy llvm-objdump llvm-dlltool llvm-readobj llvm-link opt'
@@ -19,7 +19,7 @@ $script:MSYS_PKGS = @(
     'automake-wrapper-20261107-1-any.pkg.tar.zst',
     'libtool-2.6.2-2-x86_64.pkg.tar.zst',
     'autoconf-archive-2026.11.11-1-any.pkg.tar.zst',
-    'pkgconf-2.5.1-1-x86_64.pkg.tar.zst',
+    'pkgconf-3.0.11-1-x86_64.pkg.tar.zst',
     'gperf-3.3-1-x86_64.pkg.tar.zst'
 )
 

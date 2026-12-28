@@ -160,9 +160,9 @@ my %targets = (
         Copy-Item libssl.lib, libcrypto.lib "${PREFIX}/lib/" -Force
         Copy-Item libssl.lib "${PREFIX}/lib/ssl.lib" -Force
         Copy-Item libcrypto.lib "${PREFIX}/lib/crypto.lib" -Force
-        Write-Pc 'libssl' 'OpenSSL Secure Sockets Layer' '3.6.5' '-L${libdir} -lssl -lcrypto -lcrypt32 -lws2_32 -ladvapi32 -luser32 -lz' '-I${includedir}'
-        Write-Pc 'libcrypto' 'OpenSSL libcrypto' '3.6.5' '-L${libdir} -lcrypto -lcrypt32 -lws2_32 -ladvapi32 -luser32 -lz' '-I${includedir}'
-        Write-Pc 'openssl' 'OpenSSL' '3.6.5' '-L${libdir} -lssl -lcrypto -lcrypt32 -lws2_32 -ladvapi32 -luser32 -lz' '-I${includedir}'
+        Write-Pc 'libssl' 'OpenSSL Secure Sockets Layer' '4.1.1' '-L${libdir} -lssl -lcrypto -lcrypt32 -lws2_32 -ladvapi32 -luser32 -lz' '-I${includedir}'
+        Write-Pc 'libcrypto' 'OpenSSL libcrypto' '4.1.1' '-L${libdir} -lcrypto -lcrypt32 -lws2_32 -ladvapi32 -luser32 -lz' '-I${includedir}'
+        Write-Pc 'openssl' 'OpenSSL' '4.1.1' '-L${libdir} -lssl -lcrypto -lcrypt32 -lws2_32 -ladvapi32 -luser32 -lz' '-I${includedir}'
     } finally {
         Pop-Location
         $env:OPENSSL_LOCAL_CONFIG_DIR = $oldCnf
