@@ -23,11 +23,24 @@ if (!$WorkDir) { $WorkDir = "${Root}/llvm-pgo-work" }
 $WorkDir = $WorkDir.Replace('\', '/').TrimEnd('/')
 if (!$Jobs -or $Jobs -lt 1) { $Jobs = [int]$env:NUMBER_OF_PROCESSORS }
 
-$C = "`e[1;96m"; $P = "`e[1;95m"; $Y = "`e[1;93m"; $N = "`e[0m"
-function log($msg) {
-    $date = "$(Get-Date -Format 'yyyy-MM-dd') ${C}/${P} $(Get-Date -Format 'HH:mm:ss')"
-    Write-Host "${C}[${P}${date}${C}] ${Y}>>>INFO<<< - ${C}${msg}${N}"
+$script:Clr = @{
+    R = "`e[1;91m"; B = "`e[1;94m"; P = "`e[1;95m"; Y = "`e[1;93m"
+    N = "`e[0m"; C = "`e[1;96m"; G = "`e[1;92m"; W = "`e[1;97m"
 }
+function loginf($t, $msg) {
+    $k = $script:Clr
+    switch ($t) {
+        g { $col = $k.G; $tag = 'DONE!' }
+        r { $col = $k.R; $tag = 'ERROR!' }
+        b { $col = $k.B; $tag = 'STARTING.' }
+        w { $col = $k.Y; $tag = 'WARN!' }
+        default { $col = $k.C; $tag = 'INFO' }
+    }
+    $date = "$(Get-Date -Format 'yyyy-MM-dd') $($k.C)/$($k.P) $(Get-Date -Format 'HH:mm:ss')"
+    Write-Host -NoNewline "$($k.C)[$($k.P)$date$($k.C)] $($k.Y)>>>${col}${tag}$($k.Y)<<< - ${col}${msg}$($k.N)`n"
+}
+function log($msg) { loginf i $msg }
+trap { loginf r $_.Exception.Message; exit 1 }
 
 if (!$Version) {
     $rels = curl.exe -fsSL 'https://api.github.com/repos/llvm/llvm-project/releases?per_page=30' | ConvertFrom-Json
@@ -36,7 +49,7 @@ if (!$Version) {
     $Version = $tag -replace '^llvmorg-', ''
 }
 $ref = "llvmorg-$Version"
-log "LLVM PGO build version $Version (targets: $Targets, projects: $Projects, jobs: $Jobs)"
+loginf b "LLVM PGO build version $Version (targets: $Targets, projects: $Projects, jobs: $Jobs)"
 
 # stage host tools (LLVM stage-0, MSVC CRT headers/libs, Windows SDK, CMake, Ninja, Python, NASM) and zlib/zstd
 $oldEAP = $ErrorActionPreference
@@ -55,7 +68,7 @@ foreach ($req in @("$LLVM0/bin/clang.exe", "$LLVM0/bin/clang++.exe", "$LLVM0/bin
 
 $srcDir = "${WorkDir}/src"
 if (!(Test-Path "${srcDir}/llvm/CMakeLists.txt")) {
-    log "Downloading LLVM source $ref"
+    loginf b "Downloading LLVM source $ref"
     New-Item -ItemType Directory -Force $WorkDir | Out-Null
     $tarGz = "${WorkDir}/llvm-src.tar.gz"
     & curl.exe -fL --retry 4 --connect-timeout 30 -sS "https://codeload.github.com/llvm/llvm-project/tar.gz/refs/tags/$ref" -o $tarGz
@@ -95,7 +108,7 @@ $xml2Commit = if ($xml2Pin.Commit) { $xml2Pin.Commit } else { throw 'libxml2 pin
 if (!(Test-Path "${xml2Inst}/lib/libxml2.lib")) {
     $xSrcDir = "${WorkDir}/xml2-src"
     $xTar = "${WorkDir}/xml2-src.tar.gz"
-    log "Building minimal static libxml2 for llvm-mt ($xml2Commit)"
+    loginf b "Building minimal static libxml2 for llvm-mt ($xml2Commit)"
     if (Test-Path $xSrcDir) { Remove-Item -Recurse -Force $xSrcDir }
     New-Item -ItemType Directory -Force $xSrcDir | Out-Null
     & curl.exe -fL --retry 4 --connect-timeout 30 -sS "https://codeload.github.com/GNOME/libxml2/tar.gz/$xml2Commit" -o $xTar
@@ -124,7 +137,7 @@ if (!(Test-Path "${xml2Inst}/lib/libxml2.lib")) {
 function Invoke-CMakeBuild($name, $dir, $extraArgs, $buildTargets) {
     if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
     New-Item -ItemType Directory -Force $dir | Out-Null
-    log "[$name] configuring in $dir"
+    loginf b "[$name] configuring in $dir"
     $base = @(
         '-G', 'Ninja',
         '-S', $llvmSrc, '-B', $dir,
@@ -177,7 +190,7 @@ function Invoke-CMakeBuild($name, $dir, $extraArgs, $buildTargets) {
     if ($LASTEXITCODE) { Get-Content $logFile -Tail 40 | ForEach-Object { Write-Host $_ }; throw "[$name] cmake configure failed" }
 
     if ($buildTargets -and $buildTargets.Count) {
-        log "[$name] building targets: $($buildTargets -join ' ')"
+        loginf b "[$name] building targets: $($buildTargets -join ' ')"
         $btLog = "${WorkDir}/build-$name.log"
         & $cmakeExe --build $dir --parallel $Jobs --target @buildTargets > $btLog 2>&1
         if ($LASTEXITCODE) { Get-Content $btLog -Tail 40 | ForEach-Object { Write-Host $_ }; throw "[$name] build failed (see $btLog)" }
@@ -207,7 +220,7 @@ $script:crtSharedLib = "${WorkDir}/crt-shared-out/lib/windows"
 function Build-CompilerRT($compilerBin) {
     $crtBuild = "${WorkDir}/crt-shared-build"
     $crtOut = "${WorkDir}/crt-shared-out"
-    log "Building compiler-rt builtins and profile runtime once with $compilerBin/clang.exe"
+    loginf b "Building compiler-rt builtins and profile runtime once with $compilerBin/clang.exe"
     & $cmakeExe -G Ninja -S "${srcDir}/compiler-rt" -B $crtBuild `
         -DCMAKE_BUILD_TYPE=Release `
         "-DCMAKE_C_COMPILER=${compilerBin}/clang.exe" "-DCMAKE_CXX_COMPILER=${compilerBin}/clang++.exe" `
@@ -336,7 +349,7 @@ $env:PATH = "${LLVM0}/bin;${OPT}/cmake/bin;${OPT}/ninja;${OPT}/python;${OPT}/nas
 $env:LLVM_PROFILE_FILE = "${profDir}/train_%8m.profraw"
 $trainArgs = @('--root', $trainRoot, '--llvm', $trainLlvm, '--jobs', '2', '--inner', "$([Math]::Max(2, [int]($Jobs / 2)))", '--no-native')
 if ($TrainOnly) { $trainArgs += @('--only', $TrainOnly) }
-log "Training PGO on native project build (only=$(if ($TrainOnly) { $TrainOnly } else { 'all' }))"
+loginf b "Training PGO on native project build (only=$(if ($TrainOnly) { $TrainOnly } else { 'all' }))"
 & pwsh -NoProfile -ExecutionPolicy Bypass -File "${repoRoot}/build/build.ps1" @trainArgs
 if ($LASTEXITCODE) { throw "instrumented training build failed ($LASTEXITCODE)" }
 Remove-Item Env:LLVM_PROFILE_FILE -ErrorAction Ignore
@@ -437,7 +450,7 @@ if (!$SkipPackage) {
     } finally { Pop-Location }
     $sums = @(Get-FileHash "${artDir}/${pkgName}.7z" -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLowerInvariant())  $(Split-Path -Leaf $_.Path)" })
     $sums | Set-Content "${artDir}/llvm-pgo-checksums.sha256" -Encoding ascii
-    log "Packaged LLVM PGO toolchain into $artDir"
+    loginf g "Packaged LLVM PGO toolchain into $artDir"
 }
 
 if (!$KeepStages) {
@@ -450,4 +463,4 @@ if ($env:GITHUB_OUTPUT) {
     "version=$Version" | Add-Content $env:GITHUB_OUTPUT
     "stage_dir=$pkgDir" | Add-Content $env:GITHUB_OUTPUT
 }
-log "Done."
+loginf g "Done."
