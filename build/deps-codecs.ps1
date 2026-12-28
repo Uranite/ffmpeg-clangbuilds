@@ -216,8 +216,8 @@ $(get_msys_env)
 cd $(posix_path $s)
 if [ -f Makefile ]; then make clean > /dev/null 2>&1 || true; fi
 ./configure --target=x86_64-win64-gcc --disable-shared --enable-static --enable-pic --disable-examples --disable-tools --disable-docs --disable-unit-tests --enable-vp9-highbitdepth --prefix='${pPosix}'
-make -j$($script:INNER_JOBS)
-make install
+make -j$($script:INNER_JOBS) HAVE_GNU_STRIP=no
+make install HAVE_GNU_STRIP=no
 "@
     shrn $body
     Copy-LibAlias @('libvpx', 'vpx') 'vpx.lib'
