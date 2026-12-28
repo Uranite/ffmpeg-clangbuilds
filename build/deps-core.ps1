@@ -127,13 +127,13 @@ my %targets = (
         ld_resp_delim => " ",
         ar_resp_delim => " ",
         makedep_scheme => undef,
-        CFLAGS       => "-O2 -fms-runtime-lib=static -fms-compatibility-version=19 -Wno-everything",
-        cflags       => "-fms-runtime-lib=static",
-        lib_cflags   => "-fms-runtime-lib=static",
-        bin_cflags   => "-fms-runtime-lib=static",
-        shared_cflags => "-fms-runtime-lib=static",
+        CFLAGS       => "-O3 -flto=full -fms-runtime-lib=static -fms-compatibility-version=19 -Wno-everything",
+        cflags       => "-flto=full -fms-runtime-lib=static",
+        lib_cflags   => "-flto=full -fms-runtime-lib=static",
+        bin_cflags   => "-flto=full -fms-runtime-lib=static",
+        shared_cflags => "-flto=full -fms-runtime-lib=static",
         ARFLAGS      => "/nologo",
-        LDFLAGS      => "-fuse-ld=lld -fms-runtime-lib=static",
+        LDFLAGS      => "-fuse-ld=lld -flto=full -fms-runtime-lib=static",
         lddefflag    => "",
         ldresflag    => " ",
         ld_implib_flag => "",
@@ -312,7 +312,7 @@ int fc_aribb24_asprintf(char **out, const char *fmt, ...) {
     return n;
 }
 '@ | Set-Content "${cmp}/fc-posix.c" -Encoding ascii
-    & "$LLVM_DIR/bin/clang.exe" -O2 -fms-runtime-lib=static -c "${cmp}/fc-posix.c" -o "${cmp}/fc-posix.obj"
+    & "$LLVM_DIR/bin/clang.exe" -O3 -flto=full -fms-runtime-lib=static -c "${cmp}/fc-posix.c" -o "${cmp}/fc-posix.obj"
     if ($LASTEXITCODE) { die 'aribb24 compat compile failed' }
     $oldCf = $env:CFLAGS
     $env:CFLAGS = "$oldCf -Dclose=_close -Dasprintf=fc_aribb24_asprintf -include ${cmp}/fc-posix.h"
@@ -452,14 +452,14 @@ static inline int gettimeofday(struct timeval *tv, void *tz) {
 #include <fc_pre.h>
 '@ | Set-Content "${sh}/sys/types.h" -Encoding ascii
 
-    & "$LLVM_DIR/bin/clang.exe" -O2 -fms-runtime-lib=static -I"$sh" -c "${sh}/once.c" -o "${sh}/once.obj"
+    & "$LLVM_DIR/bin/clang.exe" -O3 -flto=full -fms-runtime-lib=static -I"$sh" -c "${sh}/once.c" -o "${sh}/once.obj"
     if ($LASTEXITCODE) { die 'zvbi pthread_once shim compile failed' }
     & "$LLVM_DIR/bin/llvm-lib.exe" "/out:${sh}/fc_zvbi_once.lib" "${sh}/once.obj"
     if ($LASTEXITCODE) { die 'zvbi pthread_once shim lib failed' }
 
     $shP = posix_path $sh
     $cf = "$env:COMMON_CFLAGS -DWIN32_LEAN_AND_MEAN -D_WINSOCKAPI_ -DNOMINMAX -D_USE_MATH_DEFINES -include ${shP}/fc_pre.h -I${shP}"
-    $ldf = "-L${PREFIX}/lib -L${sh} -fuse-ld=lld -fms-runtime-lib=static"
+    $ldf = "-L${PREFIX}/lib -L${sh} -fuse-ld=lld -fms-runtime-lib=static $(lto_flag)"
     $nr = 'AUTOCONF=: AUTOHEADER=: AUTOMAKE=: ACLOCAL=: LIBTOOLIZE=:'
     at $s 'build-fc' @(
         "--prefix=${PREFIX}", '--disable-dependency-tracking', '--disable-shared', '--enable-static',

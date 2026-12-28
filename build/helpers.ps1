@@ -278,9 +278,9 @@ function cm {
         "-DCMAKE_CXX_FLAGS=${env:COMMON_CFLAGS} -std=c++17 -Wno-c++14-extensions -Wno-c++11-extensions",
         '-DCMAKE_C_FLAGS_RELEASE=-O3 -DNDEBUG',
         '-DCMAKE_CXX_FLAGS_RELEASE=-O3 -DNDEBUG',
-        "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static",
-        '-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -fms-runtime-lib=static',
-        '-DCMAKE_MODULE_LINKER_FLAGS=-fuse-ld=lld -fms-runtime-lib=static'
+        "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static $(lto_flag)",
+        "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -fms-runtime-lib=static $(lto_flag)",
+        "-DCMAKE_MODULE_LINKER_FLAGS=-fuse-ld=lld -fms-runtime-lib=static $(lto_flag)"
     )
     $a = @('-G', 'Ninja') + $common + $args
     & cmake @a

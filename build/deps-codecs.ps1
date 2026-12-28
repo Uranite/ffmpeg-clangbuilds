@@ -61,7 +61,7 @@ int fc_pthread_create(pthread_t *t, const void *attr, void *(*start)(void *), vo
 }
 int fc_pthread_detach(pthread_t t) { return CloseHandle(t) ? 0 : 1; }
 '@ | Set-Content "${shDir}/shim.c" -Encoding ascii
-    & "$LLVM_DIR/bin/clang.exe" -O2 -fms-runtime-lib=static -I"$shDir" -c "${shDir}/shim.c" -o "${shDir}/shim.obj"
+    & "$LLVM_DIR/bin/clang.exe" -O3 -flto=full -fms-runtime-lib=static -I"$shDir" -c "${shDir}/shim.c" -o "${shDir}/shim.obj"
     if ($LASTEXITCODE) { die 'vmaf win32 pthread shim compile failed' }
     & "$LLVM_DIR/bin/llvm-lib.exe" "/out:${shDir}/shim.lib" "${shDir}/shim.obj"
     if ($LASTEXITCODE) { die 'vmaf win32 pthread shim lib failed' }

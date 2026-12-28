@@ -23,6 +23,8 @@ $script:MSYS_PKGS = @(
     'gperf-3.3-1-x86_64.pkg.tar.zst'
 )
 
+function lto_flag { if ($env:FFMPEG_CLANGBUILDS_LTO) { "-flto=$($env:FFMPEG_CLANGBUILDS_LTO)" } else { '-flto=full' } }
+
 function latest($name) {
     $url, $null, $null, $fixed = $script:TOOLS[$name]
     if ($fixed) { return $fixed }
@@ -506,13 +508,13 @@ function setup_env {
     $env:LD = 'lld-link'
     $env:RC = "$LLVM_DIR/bin/llvm-rc.exe"
 
-    $base = '-O3 -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS -D_CRT_NONSTDC_NO_WARNINGS -D_CRT_NONSTDC_NO_DEPRECATE -DNDEBUG'
+    $base = "-O3 $(lto_flag) -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS -D_CRT_NONSTDC_NO_WARNINGS -D_CRT_NONSTDC_NO_DEPRECATE -DNDEBUG"
     if ($script:OPTS.native) { $base += ' -march=native' }
     $env:COMMON_CFLAGS = $base
     $env:CFLAGS = $base
     $env:CXXFLAGS = $base
     $env:CPPFLAGS = "-I${PREFIX}/include"
-    $env:LDFLAGS = "-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static"
+    $env:LDFLAGS = "-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static $(lto_flag)"
 
     $env:PKG_CONFIG = "${OPT}/pkgconf/bin/pkg-config.exe".Replace('/', '\')
     $env:PKG_CONFIG_PATH = "${PREFIX}/lib/pkgconfig"
@@ -544,7 +546,7 @@ export CC=clang CXX=clang++ CPP='clang -E' CXXCPP='clang++ -E'
 export AR=ar RANLIB=ranlib NM=nm STRIP=strip LD=ld OBJDUMP=objdump OBJCOPY=objcopy STRINGS=strings DLLTOOL=dlltool WINDRES='$LLVM_DIR/bin/llvm-rc.exe' RC='$LLVM_DIR/bin/llvm-rc.exe'
 export CFLAGS='$cflags' CXXFLAGS='$cxxflags'
 export CPPFLAGS='-I${prefP}/include'
-export LDFLAGS='$lpStr -fuse-ld=lld -fms-runtime-lib=static'
+export LDFLAGS='$lpStr -fuse-ld=lld -fms-runtime-lib=static $(lto_flag)'
 export PKG_CONFIG='${OPT}/pkgconf/bin/pkg-config.exe'
 export PKG_CONFIG_PATH='${PREFIX}/lib/pkgconfig'
 export PKG_CONFIG_LIBDIR='${PREFIX}/lib/pkgconfig'

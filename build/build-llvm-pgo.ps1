@@ -53,9 +53,13 @@ loginf b "LLVM PGO build version $Version (targets: $Targets, projects: $Project
 # stage host tools (LLVM stage-0, MSVC CRT headers/libs, Windows SDK, CMake, Ninja, Python, NASM) and zlib/zstd
 $oldEAP = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
+$oldLto = $env:FFMPEG_CLANGBUILDS_LTO
+$env:FFMPEG_CLANGBUILDS_LTO = 'thin'
 & pwsh -NoProfile -ExecutionPolicy Bypass -File "${repoRoot}/build/build.ps1" --root $Root --toolchain-only --no-native --inner $Jobs --jobs 1
+$stagingExit = $LASTEXITCODE
+if ($null -eq $oldLto) { Remove-Item Env:FFMPEG_CLANGBUILDS_LTO -ErrorAction Ignore } else { $env:FFMPEG_CLANGBUILDS_LTO = $oldLto }
 $ErrorActionPreference = $oldEAP
-if ($LASTEXITCODE) { throw "toolchain staging failed ($LASTEXITCODE)" }
+if ($stagingExit) { throw "toolchain staging failed ($stagingExit)" }
 
 $OPT = "${Root}/opt"
 $PREFIX = "${Root}/prefix"
@@ -119,6 +123,7 @@ if (!(Test-Path "${xml2Inst}/lib/libxml2.lib")) {
     $xml2Inst = $xml2Inst.Replace('\', '/')
     & $cmakeExe -G Ninja -S $xSrcDir -B $xBuild -DCMAKE_BUILD_TYPE=Release `
         "-DCMAKE_C_COMPILER=$LLVM0/bin/clang.exe" '-DCMAKE_C_COMPILER_TARGET=x86_64-pc-windows-msvc' `
+        '-DCMAKE_C_FLAGS=-O3 -flto=thin -fms-runtime-lib=static' '-DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld -flto=thin -fms-runtime-lib=static' `
         "-DCMAKE_LINKER=$LLVM0/bin/lld-link.exe" "-DCMAKE_AR=$LLVM0/bin/llvm-ar.exe" `
         "-DCMAKE_RANLIB=$LLVM0/bin/llvm-ranlib.exe" "-DCMAKE_RC_COMPILER=$LLVM0/bin/llvm-rc.exe" "-DCMAKE_MT=$LLVM0/bin/llvm-mt.exe" `
         '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded' "-DCMAKE_INSTALL_PREFIX=$xml2Inst" `
@@ -376,7 +381,7 @@ $verOut = & "${s3Inst}/bin/clang.exe" --version 2>&1
 log "Final compiler: $verOut"
 $trainHello = "${WorkDir}/pgo-smoke.cpp"
 [IO.File]::WriteAllText($trainHello, "#include <cstdio>`n#include <vector>`n#include <algorithm>`nint main(){ std::vector<int> v{5,3,1,4}; std::sort(v.begin(), v.end()); std::printf(`"%d\n`", v[0]); return v[0]-1; }`n", [Text.UTF8Encoding]::new($false))
-& "${s3Inst}/bin/clang++.exe" -O2 -fuse-ld=lld -fms-runtime-lib=static $trainHello -o "${WorkDir}/pgo-smoke.exe"
+& "${s3Inst}/bin/clang++.exe" -O3 -flto=thin -fuse-ld=lld -fms-runtime-lib=static $trainHello -o "${WorkDir}/pgo-smoke.exe"
 if ($LASTEXITCODE) { throw "PGO compiler failed to compile smoke program" }
 & "${WorkDir}/pgo-smoke.exe"
 if ($LASTEXITCODE) { throw "PGO-compiled smoke binary failed at runtime" }

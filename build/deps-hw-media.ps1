@@ -72,7 +72,7 @@ static int fc_vk_ready(void) {
     $cFile = "${dir}/vk_shim.c"
     [IO.File]::WriteAllText($cFile, $sb.ToString(), [Text.UTF8Encoding]::new($false))
 
-    & "$LLVM_DIR/bin/clang.exe" -O2 -fms-runtime-lib=static -I"${PREFIX}/include" -c $cFile -o "${dir}/vk_shim.obj"
+    & "$LLVM_DIR/bin/clang.exe" -O3 -flto=full -fms-runtime-lib=static -I"${PREFIX}/include" -c $cFile -o "${dir}/vk_shim.obj"
     if ($LASTEXITCODE) { die 'vulkan shim compile failed' }
     & "$LLVM_DIR/bin/llvm-lib.exe" "/out:${PREFIX}/lib/vulkan.lib" "${dir}/vk_shim.obj"
     if ($LASTEXITCODE) { die 'vulkan shim llvm-lib failed' }

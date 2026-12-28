@@ -182,8 +182,8 @@ After verification and smoke tests pass, `package_ffmpeg` writes a `.7z` archive
 
 Checks weekly (Mondays at 03:23 UTC) for a new LLVM release (including pre-releases) and rebuilds only when the version differs from the `llvm-pgo-latest` manifest (or when manually dispatched with `force=true`). Rebuilds run an IR PGO pipeline via `build/build-llvm-pgo.ps1` (targeting `Native`/`X86`, linked against MSVC `/MT` with `CLANG_DEFAULT_LINKER=lld` and portable generic x86-64 `zlib`/`zstd`):
 
-1. Reuses stage-0 `clang` directly when it already matches the target LLVM version, or bootstraps a stage-1 `clang` + `lld` from source (`-FullBootstrap` forces stage 1).
-2. Builds an IR-instrumented (`-DLLVM_BUILD_INSTRUMENTED=IR`) `clang` + `lld` toolchain and trains it on an isolated native FFmpeg build with all default dependencies plus full FFmpeg LTO (an optional `-TrainOnly <list>` narrows the training set) using an `%8m` profile merge pool, then merges `.profraw` files with `llvm-profdata merge --sparse --input-files`.
+1. Bootstraps a stage-1 `clang` + `lld` from source using the downloaded stage-0 `clang` as the host compiler.
+2. Builds an IR-instrumented (`-DLLVM_BUILD_INSTRUMENTED=IR`) `clang` + `lld` toolchain and trains it on an isolated native FFmpeg build with all default dependencies, built at `-O3` with full LTO (an optional `-TrainOnly <list>` narrows the training set) using an `%8m` profile merge pool, then merges `.profraw` files with `llvm-profdata merge --sparse --input-files`.
 3. Rebuilds LLVM with `-DLLVM_PROFDATA_FILE`, smoke-tests the resulting compiler, cleans up intermediate stages incrementally to keep disk usage low, and publishes `llvm-pgo-<version>` and floating `llvm-pgo-latest`.
 
 ### SVT-AV1-Tritium Auto-Updater
