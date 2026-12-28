@@ -23,7 +23,11 @@ if (!$WorkDir) { $WorkDir = "${Root}/llvm-pgo-work" }
 $WorkDir = $WorkDir.Replace('\', '/').TrimEnd('/')
 if (!$Jobs -or $Jobs -lt 1) { $Jobs = [int]$env:NUMBER_OF_PROCESSORS }
 
-function log($msg) { Write-Host ("[{0}] >>>INFO<<< - {1}" -f (Get-Date -Format 'yyyy-MM-dd / HH:mm:ss'), $msg) -ForegroundColor Cyan }
+$C = "`e[1;96m"; $P = "`e[1;95m"; $Y = "`e[1;93m"; $N = "`e[0m"
+function log($msg) {
+    $date = "$(Get-Date -Format 'yyyy-MM-dd') ${C}/${P} $(Get-Date -Format 'HH:mm:ss')"
+    Write-Host "${C}[${P}${date}${C}] ${Y}>>>INFO<<< - ${C}${msg}${N}"
+}
 
 if (!$Version) {
     $rels = curl.exe -fsSL 'https://api.github.com/repos/llvm/llvm-project/releases?per_page=30' | ConvertFrom-Json
