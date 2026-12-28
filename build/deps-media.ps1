@@ -123,7 +123,7 @@ function build_mbedtls {
         $tc = [IO.File]::ReadAllText($tcm).Replace('set(COMPILER_ID ${CMAKE_C_SIMULATE_ID})', 'set(COMPILER_ID Clang)')
         [IO.File]::WriteAllText($tcm, $tc, [Text.UTF8Encoding]::new($false))
     }
-    cm_fresh $s "${s}/build-fc" @('-DMBEDTLS_FATAL_WARNINGS=OFF', '-DTF_PSA_CRYPTO_FATAL_WARNINGS=OFF', '-DENABLE_PROGRAMS=OFF', '-DENABLE_TESTING=OFF', '-DGEN_FILES=ON', '-DUSE_STATIC_MBEDTLS_LIBRARY=ON', '-DUSE_SHARED_MBEDTLS_LIBRARY=OFF', '-DINSTALL_MBEDTLS_HEADERS=ON')
+    cm_fresh $s "${s}/build-fc" @('-DMBEDTLS_FATAL_WARNINGS=OFF', '-DTF_PSA_CRYPTO_FATAL_WARNINGS=OFF', '-DENABLE_PROGRAMS=OFF', '-DENABLE_TESTING=OFF', '-DGEN_FILES=OFF', '-DUSE_STATIC_MBEDTLS_LIBRARY=ON', '-DUSE_SHARED_MBEDTLS_LIBRARY=OFF', '-DINSTALL_MBEDTLS_HEADERS=ON')
     $p = "${PREFIX}/lib/pkgconfig/mbedcrypto.pc"
     if (Test-Path $p) {
         $t = (Get-Content -Raw $p).TrimEnd() + "`nLibs.private: -lws2_32 -lbcrypt -lwinmm -lgdi32`n"

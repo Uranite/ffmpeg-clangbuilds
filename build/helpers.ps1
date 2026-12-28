@@ -334,7 +334,8 @@ function at($src, [string]$bdir, [string[]]$conf, [switch]$Autoreconf, [string]$
     if ($Autoreconf -or !$hasGenerated) {
             # stage gettext/iconv m4 macros locally for aclocal
         $acDir = Join-Path $MSYS 'usr/share/aclocal'
-        $pre = if (Test-Path $acDir) { "mkdir -p m4 && cp -f $(posix_path $acDir)/*.m4 m4/ 2>/dev/null || true" } else { 'true' }
+        $gtData = posix_path (Join-Path $MSYS 'usr/share/gettext')
+        $pre = "mkdir -p m4 build-aux && cp -f $(posix_path $acDir)/*.m4 m4/ 2>/dev/null || true`nif [ -d po ] && [ -d '$gtData/po' ]; then for f in '$gtData'/po/*; do b=`${f##*/}; [ `"`$b`" = Makevars.template ] && continue; [ -e `"po/`$b`" ] || cp -f `"`$f`" `"po/`$b`"; done; fi`nif [ -f '$gtData/config.rpath' ]; then cp -f '$gtData/config.rpath' build-aux/config.rpath; fi"
         $ac = (get_msys_env) + "`ncd $(posix_path $src)`n$pre`nautoreconf -fi -I m4"
         shrn $ac
     }

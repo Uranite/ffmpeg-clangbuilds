@@ -359,13 +359,21 @@ function setup_msys {
         loginf g 'Host shell staged'
     }
 
-    # host gettext m4 macros (AM_GNU_GETTEXT, AM_ICONV_LINK) for autoreconf; only .m4/share files are extracted
+    # host gettext m4 macros (AM_GNU_GETTEXT, AM_ICONV_LINK) and gettext infrastructure data for autoreconf
     if (!(Test-Path "${MSYS}/usr/share/aclocal/gettext.m4")) {
         $gt = "${CACHE}/gettext-full.pkg.tar.zst"
         curl -fsSL --retry 6 --retry-all-errors -C - --connect-timeout 20 "https://repo.msys2.org/msys/x86_64/gettext-0.22.5-1-x86_64.pkg.tar.zst" -o $gt
         if ($LASTEXITCODE -eq 0) {
             expand_pkg $gt $MSYS @('usr/share/aclocal')
             Remove-Item $gt -Force -ErrorAction Ignore
+        }
+    }
+    if (!(Test-Path "${MSYS}/usr/share/gettext/po/Makefile.in.in") -or !(Test-Path "${MSYS}/usr/share/gettext/config.rpath")) {
+        $gtd = "${CACHE}/gettext-devel.pkg.tar.zst"
+        curl -fsSL --retry 6 --retry-all-errors -C - --connect-timeout 20 "https://repo.msys2.org/msys/x86_64/gettext-devel-0.22.5-1-x86_64.pkg.tar.zst" -o $gtd
+        if ($LASTEXITCODE -eq 0) {
+            expand_pkg $gtd $MSYS @('usr/share/gettext')
+            Remove-Item $gtd -Force -ErrorAction Ignore
         }
     }
     # ensure host gperf (build-time code generator for fontconfig; runs under MSYS host runtime only)
