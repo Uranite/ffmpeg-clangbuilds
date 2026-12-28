@@ -6,7 +6,7 @@ param(
     [int]$Jobs = 0,
     [string]$Targets = 'Native',
     [string]$Projects = 'clang;lld',
-    [string]$TrainOnly = 'svtav1,dav1d,aom,x264,x265,libvpx,libass,libwebp,libjxl,sdl2,openssl,zlib,zstd',
+    [string]$TrainOnly = '',
     [switch]$KeepStages,
     [switch]$SkipPackage
 )
