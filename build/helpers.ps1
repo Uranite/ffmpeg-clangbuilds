@@ -462,9 +462,6 @@ function Finish-Stage {
     if (Test-Path "${PREFIX}/bin") {
         Get-ChildItem "${PREFIX}/bin" -File -ErrorAction Ignore | Where-Object Extension -in '.exe', '.dll', '.pdb' | Remove-Item -Force -ErrorAction Ignore
     }
-    foreach ($d in 'etc', 'var', 'share/man', 'share/doc', 'share/info', 'share/locale') {
-        Remove-Item -Recurse -Force -ErrorAction Ignore "${PREFIX}/${d}"
-    }
 }
 
 function Normalize-PcFile($path) {
@@ -522,5 +519,8 @@ function Finish-PrefixAll {
         $raw = $raw -replace '-lstdc\+\+|-lc\+\+|-lc\+\+abi', '-lcpmt -lconcrt'
         [IO.File]::WriteAllText($pc.FullName, $raw, [Text.UTF8Encoding]::new($false))
         Normalize-PcFile $pc.FullName
+    }
+    foreach ($d in 'etc', 'var', 'share/man', 'share/doc', 'share/info', 'share/locale') {
+        Remove-Item -Recurse -Force -ErrorAction Ignore "${PREFIX}/${d}"
     }
 }
