@@ -7,7 +7,6 @@ param(
     [string]$Targets = 'Native',
     [string]$Projects = 'clang;lld',
     [string]$TrainOnly = 'svtav1,dav1d,aom,x264,x265,libvpx,libass,libwebp,libjxl,sdl2,openssl,zlib,zstd',
-    [switch]$FullBootstrap,
     [switch]$KeepStages,
     [switch]$SkipPackage
 )
@@ -82,7 +81,8 @@ if (!(Test-Path "${srcDir}/llvm/CMakeLists.txt")) {
 
 $env:INCLUDE = @("${OPT}/msvc/include", "${OPT}/winsdk/include/ucrt", "${OPT}/winsdk/include/um", "${OPT}/winsdk/include/shared", "${PREFIX}/include") -join ';'
 $env:LIB = @("${OPT}/msvc/lib/x64", "${OPT}/winsdk/lib/ucrt/x64", "${OPT}/winsdk/lib/um/x64") -join ';'
-$env:PATH = "${LLVM0}/bin;${OPT}/cmake/bin;${OPT}/ninja;${OPT}/python;${OPT}/nasm;${PREFIX}/bin;" + $env:PATH
+$basePath = $env:PATH
+$env:PATH = "${LLVM0}/bin;${OPT}/cmake/bin;${OPT}/ninja;${OPT}/python;${OPT}/nasm;${PREFIX}/bin;$basePath"
 
 $cmakeExe = "${OPT}/cmake/bin/cmake.exe"
 $llvmSrc = "${srcDir}/llvm"
@@ -134,7 +134,7 @@ if (!(Test-Path "${xml2Inst}/lib/libxml2.lib")) {
     Remove-Item -Recurse -Force -ErrorAction Ignore $xSrcDir, $xBuild, $xTar
 }
 
-function Invoke-CMakeBuild($name, $dir, $extraArgs, $buildTargets) {
+function Invoke-CMakeBuild($name, $dir, $extraArgs, $buildTargets, $toolBin = "$LLVM0/bin") {
     if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
     New-Item -ItemType Directory -Force $dir | Out-Null
     loginf b "[$name] configuring in $dir"
@@ -142,11 +142,11 @@ function Invoke-CMakeBuild($name, $dir, $extraArgs, $buildTargets) {
         '-G', 'Ninja',
         '-S', $llvmSrc, '-B', $dir,
         '-DCMAKE_BUILD_TYPE=Release',
-        "-DCMAKE_LINKER=$LLVM0/bin/lld-link.exe",
-        "-DCMAKE_AR=$LLVM0/bin/llvm-ar.exe",
-        "-DCMAKE_RANLIB=$LLVM0/bin/llvm-ranlib.exe",
-        "-DCMAKE_RC_COMPILER=$LLVM0/bin/llvm-rc.exe",
-        "-DCMAKE_MT=$LLVM0/bin/llvm-mt.exe",
+        "-DCMAKE_LINKER=${toolBin}/lld-link.exe",
+        "-DCMAKE_AR=${toolBin}/llvm-ar.exe",
+        "-DCMAKE_RANLIB=${toolBin}/llvm-ranlib.exe",
+        "-DCMAKE_RC_COMPILER=${toolBin}/llvm-rc.exe",
+        "-DCMAKE_MT=${toolBin}/llvm-mt.exe",
         '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded',
         '-DCMAKE_CXX_SCAN_FOR_MODULES=OFF',
         '-DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON',
@@ -253,49 +253,36 @@ function Install-CompilerRT($targetBin) {
     Copy-Item -Force "$script:crtSharedLib/clang_rt.profile-x86_64.lib" "${rtDir}/lib/x86_64-pc-windows-msvc/clang_rt.profile.lib"
 }
 
-# Stage 1: bootstrap release compiler with MSVC CRT /MT (skipped if Stage 0 already matches $Version unless -FullBootstrap)
+# Stage 1: bootstrap release compiler built by the stage-0 host clang
 $s1Dir = "${WorkDir}/stage1"
 $s1Inst = "${WorkDir}/out-stage1"
-$llvm0Ver = if (Test-Path "${LLVM0}/.version") { (Get-Content -Raw "${LLVM0}/.version").Trim() } else { '' }
-$useStage0 = (!$FullBootstrap) -and ($llvm0Ver -eq $Version)
-
-if ($useStage0) {
-    log "Stage 0 already matches LLVM $Version; skipping Stage 1 bootstrap"
-    $s1Bin = "${LLVM0}/bin"
-    $commonProf = @(
-        "-DCMAKE_C_COMPILER=${s1Bin}/clang.exe",
-        "-DCMAKE_CXX_COMPILER=${s1Bin}/clang++.exe",
-        '-DCMAKE_C_COMPILER_TARGET=x86_64-pc-windows-msvc',
-        '-DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-windows-msvc'
-    )
-} else {
-    $stage1Flags = @(
-        "-DCMAKE_C_COMPILER=$LLVM0/bin/clang.exe",
-        "-DCMAKE_CXX_COMPILER=$LLVM0/bin/clang++.exe",
-        '-DCMAKE_C_COMPILER_TARGET=x86_64-pc-windows-msvc',
-        '-DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-windows-msvc',
-        '-DCMAKE_C_FLAGS=-O3 -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS',
-        '-DCMAKE_CXX_FLAGS=-O3 -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS',
-        "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static",
-        "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -fms-runtime-lib=static"
-    )
-    Invoke-CMakeBuild 'stage1' $s1Dir $stage1Flags $finalTools
-    Copy-ToolchainExtras $s1Dir $s1Inst
-    if (!$KeepStages) { Remove-Item -Recurse -Force -ErrorAction Ignore $s1Dir }
-    $s1Bin = "${s1Inst}/bin"
-    $commonProf = @(
-        "-DCMAKE_C_COMPILER=${s1Bin}/clang.exe",
-        "-DCMAKE_CXX_COMPILER=${s1Bin}/clang++.exe",
-        '-DCMAKE_C_COMPILER_TARGET=x86_64-pc-windows-msvc',
-        '-DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-windows-msvc',
-        "-DLLVM_NATIVE_TOOL_DIR=${s1Bin}"
-    )
-}
+$stage1Flags = @(
+    "-DCMAKE_C_COMPILER=$LLVM0/bin/clang.exe",
+    "-DCMAKE_CXX_COMPILER=$LLVM0/bin/clang++.exe",
+    '-DCMAKE_C_COMPILER_TARGET=x86_64-pc-windows-msvc',
+    '-DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-windows-msvc',
+    '-DCMAKE_C_FLAGS=-O3 -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS',
+    '-DCMAKE_CXX_FLAGS=-O3 -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS',
+    "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static",
+    "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -fms-runtime-lib=static"
+)
+Invoke-CMakeBuild 'stage1' $s1Dir $stage1Flags $finalTools "$LLVM0/bin"
+Copy-ToolchainExtras $s1Dir $s1Inst
+if (!$KeepStages) { Remove-Item -Recurse -Force -ErrorAction Ignore $s1Dir }
+$s1Bin = "${s1Inst}/bin"
+$env:PATH = "${s1Bin};${OPT}/cmake/bin;${OPT}/ninja;${OPT}/python;${OPT}/nasm;${PREFIX}/bin;$basePath"
+$commonProf = @(
+    "-DCMAKE_C_COMPILER=${s1Bin}/clang.exe",
+    "-DCMAKE_CXX_COMPILER=${s1Bin}/clang++.exe",
+    '-DCMAKE_C_COMPILER_TARGET=x86_64-pc-windows-msvc',
+    '-DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-windows-msvc',
+    "-DLLVM_NATIVE_TOOL_DIR=${s1Bin}"
+)
 Build-CompilerRT $s1Bin
 Install-CompilerRT $s1Bin
 $profdataExe = "${s1Bin}/llvm-profdata.exe"
 
-# Stage 2: IR-instrumented compiler built by stage-1 (or matching stage-0) clang
+# Stage 2: IR-instrumented compiler built by stage-1 clang
 $s2Dir = "${WorkDir}/stage2-instrumented"
 $profDir = "${WorkDir}/profiles"
 $stage2Flags = $commonProf + @(
@@ -307,7 +294,7 @@ $stage2Flags = $commonProf + @(
     "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -flto=thin -fms-runtime-lib=static",
     "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -flto=thin -fms-runtime-lib=static"
 )
-Invoke-CMakeBuild 'stage2' $s2Dir $stage2Flags $finalTools
+Invoke-CMakeBuild 'stage2' $s2Dir $stage2Flags $finalTools $s1Bin
 
 $s2Inst = "${WorkDir}/out-stage2"
 Copy-ToolchainExtras $s2Dir "${s2Inst}"
@@ -345,7 +332,7 @@ $trainLlvm = "${WorkDir}/train-llvm"
 if (Test-Path $trainLlvm) { Remove-Item -Recurse -Force $trainLlvm }
 Copy-Item -Recurse -Force "${s2Inst}" $trainLlvm
 
-$env:PATH = "${LLVM0}/bin;${OPT}/cmake/bin;${OPT}/ninja;${OPT}/python;${OPT}/nasm;" + $env:PATH
+$env:PATH = "${s1Bin};${OPT}/cmake/bin;${OPT}/ninja;${OPT}/python;${OPT}/nasm;" + $env:PATH
 $env:LLVM_PROFILE_FILE = "${profDir}/train_%8m.profraw"
 $trainArgs = @('--root', $trainRoot, '--llvm', $trainLlvm, '--jobs', '2', '--inner', "$([Math]::Max(2, [int]($Jobs / 2)))", '--no-native')
 if ($TrainOnly) { $trainArgs += @('--only', $TrainOnly) }
@@ -377,7 +364,7 @@ $stage3Flags = $commonProf + @(
     "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -flto=thin -fms-runtime-lib=static",
     "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -flto=thin -fms-runtime-lib=static"
 )
-Invoke-CMakeBuild 'stage3' $s3Dir $stage3Flags $finalTools
+Invoke-CMakeBuild 'stage3' $s3Dir $stage3Flags $finalTools $s1Bin
 
 $s3Inst = "${WorkDir}/out-stage3"
 Copy-ToolchainExtras $s3Dir "${s3Inst}"
