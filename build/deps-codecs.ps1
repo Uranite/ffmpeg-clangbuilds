@@ -243,6 +243,8 @@ function build_rav1e {
     $env:CFLAGS_x86_64_pc_windows_msvc = $env:COMMON_CFLAGS
     $env:CXXFLAGS_x86_64_pc_windows_msvc = $env:COMMON_CFLAGS
     $env:CARGO_REGISTRIES_CRATES_IO_PROTOCOL = 'sparse'
+    $env:CARGO_PROFILE_RELEASE_LTO = 'fat'
+    $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS = '1'
     $env:LC_ALL = 'C'
     Push-Location $s
     try {
