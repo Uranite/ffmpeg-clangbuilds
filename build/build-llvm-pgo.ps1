@@ -70,12 +70,19 @@ $env:PATH = "${LLVM0}/bin;${OPT}/cmake/bin;${OPT}/ninja;${OPT}/python;${OPT}/nas
 $cmakeExe = "${OPT}/cmake/bin/cmake.exe"
 $llvmSrc = "${srcDir}/llvm"
 
-# Adapt MSVC-ABI clang-cl assumptions in HandleLLVMOptions for the GNU clang driver:
-# treat lld via GNU driver as non-lld-link so PGO flags reach the link line, and skip clang-cl /libpath injection
+# Recognize GNU-driver clang targeting MSVC ABI: clang-cl-only settings apply only to an MSVC compiler frontend
+$ccvPath = "${llvmSrc}/cmake/modules/CheckCompilerVersion.cmake"
+$ccvText = [IO.File]::ReadAllText($ccvPath)
+$ccvOld = '    set(CLANG_CL 1)'
+$ccvNew = "    if (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL `"MSVC`")`n      set(CLANG_CL 1)`n    endif()"
+if (!$ccvText.Contains($ccvOld)) { throw "LLVM patch target missing in $ccvPath" }
+[IO.File]::WriteAllText($ccvPath, $ccvText.Replace($ccvOld, $ccvNew), [Text.UTF8Encoding]::new($false))
 $hoPath = "${llvmSrc}/cmake/modules/HandleLLVMOptions.cmake"
 $hoText = [IO.File]::ReadAllText($hoPath)
-$hoNew = $hoText.Replace('set(LINKER_IS_LLD_LINK TRUE)', 'set(LINKER_IS_LLD_LINK FALSE)').Replace('if (CLANG_CL AND (LLVM_BUILD_INSTRUMENTED OR LLVM_USE_SANITIZER))', 'if (FALSE)')
-if ($hoNew -ne $hoText) { [IO.File]::WriteAllText($hoPath, $hoNew, [Text.UTF8Encoding]::new($false)) }
+$hoOld = 'if(CMAKE_LINKER MATCHES "lld-link" OR (MSVC AND (LLVM_USE_LINKER STREQUAL "lld" OR LLVM_ENABLE_LLD)))'
+$hoNew = 'if((CMAKE_LINKER MATCHES "lld-link" AND NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "GNU") OR (MSVC AND (LLVM_USE_LINKER STREQUAL "lld" OR LLVM_ENABLE_LLD)))'
+if (!$hoText.Contains($hoOld)) { throw "LLVM patch target missing in $hoPath" }
+[IO.File]::WriteAllText($hoPath, $hoText.Replace($hoOld, $hoNew), [Text.UTF8Encoding]::new($false))
 
 # Minimal static libxml2 (no iconv/lzma/zlib) for llvm-mt only
 $xml2Inst = "${WorkDir}/xml2-min"
