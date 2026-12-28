@@ -213,9 +213,13 @@ function install_deps {
                     }
                     Remove-Item -Recurse -Force -ErrorAction Ignore "${d}/msi"
                 }
-                '\.exe$' { $exeName = if ($i -eq 'rustup') { 'rustup-init.exe' } else { "${i}.exe" }; Move-Item $file "${d}/${exeName}" }
+                '\.exe$' {
+                    $exeName = if ($i -eq 'rustup') { 'rustup-init.exe' } else { "${i}.exe" }
+                    if ((Split-Path -Leaf $file) -ne $exeName) { Move-Item $file "${d}/${exeName}" }
+                    $file = $null
+                }
             }
-            Remove-Item -ErrorAction Ignore $file
+            if ($file) { Remove-Item -ErrorAction Ignore $file }
             if ($i -eq 'python') {
                 Copy-Item "${d}/python.exe" "${d}/python3.exe" -Force
                 # embedded Python's ._pth file disables PYTHONPATH, which Meson projects (e.g. libplacebo) rely on for subproject jinja
