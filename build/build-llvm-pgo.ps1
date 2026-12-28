@@ -314,17 +314,17 @@ New-Item -ItemType Directory -Force "${trainRoot}/opt" | Out-Null
 foreach ($item in Get-ChildItem "${OPT}" -Directory -ErrorAction Ignore | Where-Object { $_.Name -ne 'llvm' }) {
     $dst = "${trainRoot}/opt/$($item.Name)"
     if (!(Test-Path $dst)) {
-        cmd /c mklink /J "$($dst.Replace('/', '\'))" "$($item.FullName)" | Out-Null
+        New-Item -ItemType Junction -Path ($dst.Replace('/', '\')) -Target $item.FullName | Out-Null
     }
 }
 # msys junctioned from host to reuse staged host shell; shim is created per-root so training wrappers point at trainLlvm
 foreach ($d in 'msys') {
     if ((Test-Path "${Root}/${d}") -and !(Test-Path "${trainRoot}/${d}")) {
-        cmd /c mklink /J "${trainRoot}\${d}" "$("${Root}/${d}".Replace('/', '\'))" | Out-Null
+        New-Item -ItemType Junction -Path "${trainRoot}\${d}" -Target ("${Root}/${d}".Replace('/', '\')) | Out-Null
     }
 }
 if (Test-Path "${Root}/cache") {
-    if (!(Test-Path "${trainRoot}/cache")) { cmd /c mklink /J "${trainRoot}\cache" "$("${Root}/cache".Replace('/', '\'))" | Out-Null }
+    if (!(Test-Path "${trainRoot}/cache")) { New-Item -ItemType Junction -Path "${trainRoot}\cache" -Target ("${Root}/cache".Replace('/', '\')) | Out-Null }
 }
 
 # point build.ps1's LLVM dir to instrumented compiler by giving a real directory (MSYS cannot invoke symlinks easily)
