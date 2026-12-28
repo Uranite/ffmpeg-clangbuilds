@@ -315,7 +315,7 @@ foreach ($item in Get-ChildItem "${OPT}" -Directory -ErrorAction Ignore | Where-
 }
 # msys junctioned from host to reuse staged host shell; shim is created per-root so training wrappers point at trainLlvm
 foreach ($d in 'msys') {
-    if (Test-Path "${Root}/${d}" -and !(Test-Path "${trainRoot}/${d}")) {
+    if ((Test-Path "${Root}/${d}") -and !(Test-Path "${trainRoot}/${d}")) {
         cmd /c mklink /J "${trainRoot}\${d}" "$("${Root}/${d}".Replace('/', '\'))" | Out-Null
     }
 }
