@@ -245,6 +245,7 @@ function build_rav1e {
     $env:CARGO_REGISTRIES_CRATES_IO_PROTOCOL = 'sparse'
     $env:CARGO_PROFILE_RELEASE_LTO = 'fat'
     $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS = '1'
+    $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER = "$LLVM_DIR/bin/lld-link.exe".Replace('/', '\')
     $env:LC_ALL = 'C'
     Push-Location $s
     try {
