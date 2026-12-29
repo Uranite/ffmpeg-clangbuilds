@@ -233,7 +233,8 @@ function Build-CompilerRT($compilerBin) {
         "-DCMAKE_LINKER=${compilerBin}/ld.lld.exe" "-DCMAKE_AR=${compilerBin}/llvm-ar.exe" `
         "-DCMAKE_RANLIB=${compilerBin}/llvm-ranlib.exe" "-DCMAKE_RC_COMPILER=${compilerBin}/llvm-rc.exe" "-DCMAKE_MT=${compilerBin}/llvm-mt.exe" `
         "-DLLVM_COMMON_CMAKE_UTILS=${srcDir}/cmake" -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded `
-        '-DCMAKE_C_FLAGS=-O3 -fms-runtime-lib=static' '-DCMAKE_CXX_FLAGS=-O3 -fms-runtime-lib=static' `
+        '-DCMAKE_C_FLAGS=-O3 -flto=thin -fms-runtime-lib=static' '-DCMAKE_CXX_FLAGS=-O3 -flto=thin -fms-runtime-lib=static' `
+        '-DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld -flto=thin -fms-runtime-lib=static' '-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -flto=thin -fms-runtime-lib=static' '-DCMAKE_MODULE_LINKER_FLAGS=-fuse-ld=lld -flto=thin -fms-runtime-lib=static' `
         "-DCMAKE_INSTALL_PREFIX=${crtOut}" `
         '-DCOMPILER_RT_BUILD_BUILTINS=ON' '-DCOMPILER_RT_BUILD_PROFILE=ON' `
         '-DCOMPILER_RT_BUILD_SANITIZERS=OFF' '-DCOMPILER_RT_BUILD_XRAY=OFF' `
