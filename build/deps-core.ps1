@@ -466,7 +466,7 @@ static inline int gettimeofday(struct timeval *tv, void *tz) {
         '--without-doxygen', '--without-x', '--disable-dvb', '--disable-bktr', '--disable-nls', '--disable-proxy',
         'ac_cv_lib_m_cos=yes', 'ac_cv_lib_pthread_pthread_create=yes',
         "CFLAGS=$cf", "LDFLAGS=$ldf", 'LIBS=-lfc_zvbi_once -liconv -lws2_32'
-    ) -Autoreconf -makeCmd "make -C src -j$($script:INNER_JOBS) $nr" -installCmd "make -C src $nr install"
+    ) -Autoreconf -makeCmd "make -C src -j1 $nr" -installCmd "make -C src $nr install"
 
     Copy-LibAlias @('zvbi', 'libzvbi') 'zvbi.lib'
     $merge = @("${PREFIX}/lib/zvbi.lib", "${sh}/fc_zvbi_once.lib")
