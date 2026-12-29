@@ -74,8 +74,8 @@ jobs:
           echo "should_build=$SHOULD" >> "$GITHUB_OUTPUT"
           echo "version=$VER" >> "$GITHUB_OUTPUT"
 
-  build-llvm:
-    name: Build LLVM ${{ needs.check-update.outputs.version }} with IR PGO
+  build-train:
+    name: Train LLVM ${{ needs.check-update.outputs.version }} IR profile
     needs: check-update
     if: needs.check-update.outputs.should_build == 'true'
     runs-on: windows-latest
@@ -113,12 +113,74 @@ jobs:
           $after = [math]::Round((Get-PSDrive -Name C).Free / 1GB, 1)
           Write-Host "C: free space: ${before} GB -> ${after} GB (+$([math]::Round($after - $before, 1)) GB)"
 
-      - name: Run LLVM PGO build
+      - name: Run LLVM PGO bootstrap and training
         shell: pwsh
         env:
           BUILD_VER: ${{ needs.check-update.outputs.version }}
         run: |
-          pwsh -NoProfile -ExecutionPolicy Bypass -File './build/build-llvm-pgo.ps1' -Version $env:BUILD_VER -WorkDir 'C:/llvm-pgo-work' -Jobs 4 -Targets 'Native;NVPTX'
+          pwsh -NoProfile -ExecutionPolicy Bypass -File './build/build-llvm-pgo.ps1' -Version $env:BUILD_VER -WorkDir 'C:/llvm-pgo-work' -Jobs 4 -Targets 'Native;NVPTX' -Phase bootstrap
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Upload PGO training state
+        uses: actions/upload-artifact@v7
+        with:
+          name: llvm-pgo-state
+          overwrite: true
+          path: .build/pgo-state
+          compression-level: 0
+          retention-days: 1
+
+  build-final:
+    name: Build final LLVM ${{ needs.check-update.outputs.version }} PGO toolchain
+    needs: [check-update, build-train]
+    if: needs.check-update.outputs.should_build == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Enable long paths
+        shell: pwsh
+        run: |
+          git config --global core.longpaths true
+          Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1 -ErrorAction SilentlyContinue
+
+      - name: Free disk space on runner
+        shell: pwsh
+        run: |
+          $before = [math]::Round((Get-PSDrive -Name C).Free / 1GB, 1)
+          $dirs = @(
+            'C:\Android',
+            'C:\Program Files\Android',
+            'C:\Program Files (x86)\Android',
+            'C:\Program Files\dotnet',
+            'C:\Program Files (x86)\dotnet',
+            'C:\hostedtoolcache',
+            'C:\msys64',
+            'C:\Program Files\LLVM',
+            'C:\vcpkg',
+            'C:\SeleniumWebDrivers',
+            'C:\Program Files\Microsoft SDKs\Azure'
+          )
+          foreach ($d in $dirs) {
+            if (Test-Path $d) { Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $d }
+          }
+          $after = [math]::Round((Get-PSDrive -Name C).Free / 1GB, 1)
+          Write-Host "C: free space: ${before} GB -> ${after} GB (+$([math]::Round($after - $before, 1)) GB)"
+
+      - name: Download PGO training state
+        uses: actions/download-artifact@v8
+        with:
+          name: llvm-pgo-state
+          path: .build/pgo-state
+
+      - name: Run LLVM PGO final stage
+        shell: pwsh
+        env:
+          BUILD_VER: ${{ needs.check-update.outputs.version }}
+        run: |
+          pwsh -NoProfile -ExecutionPolicy Bypass -File './build/build-llvm-pgo.ps1' -Version $env:BUILD_VER -WorkDir 'C:/llvm-pgo-work' -Jobs 4 -Targets 'Native;NVPTX' -Phase final -Stage1Dir '.build/pgo-state/out-stage1' -ProfileFile '.build/pgo-state/llvm.profdata'
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - name: Upload PGO LLVM archives

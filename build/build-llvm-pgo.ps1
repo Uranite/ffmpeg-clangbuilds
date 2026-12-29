@@ -8,7 +8,11 @@ param(
     [string]$Projects = 'clang;lld',
     [string]$TrainOnly = '',
     [switch]$KeepStages,
-    [switch]$SkipPackage
+    [switch]$SkipPackage,
+    [ValidateSet('all', 'bootstrap', 'final')]
+    [string]$Phase = 'all',
+    [string]$Stage1Dir = '',
+    [string]$ProfileFile = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -21,6 +25,12 @@ if ($Root -match '\s') { throw "Root path must not contain spaces: $Root" }
 if (!$WorkDir) { $WorkDir = "${Root}/llvm-pgo-work" }
 $WorkDir = $WorkDir.Replace('\', '/').TrimEnd('/')
 if (!$Jobs -or $Jobs -lt 1) { $Jobs = [int]$env:NUMBER_OF_PROCESSORS }
+if ($Phase -eq 'final') {
+    if (!$Stage1Dir) { throw 'Phase final requires -Stage1Dir' }
+    if (!$ProfileFile) { throw 'Phase final requires -ProfileFile' }
+    if (!(Test-Path $Stage1Dir)) { throw "Stage 1 directory not found: $Stage1Dir" }
+    if (!(Test-Path $ProfileFile)) { throw "PGO profile not found: $ProfileFile" }
+}
 
 $script:Clr = @{
     R = "`e[1;91m"; B = "`e[1;94m"; P = "`e[1;95m"; Y = "`e[1;93m"
@@ -261,20 +271,36 @@ function Build-CompilerRT($compilerBin, $targetBin, $name) {
 # Stage 1: bootstrap release compiler built by the stage-0 host clang
 $s1Dir = "${WorkDir}/stage1"
 $s1Inst = "${WorkDir}/out-stage1"
-$stage1Flags = @(
-    "-DCMAKE_C_COMPILER=$LLVM0/bin/clang.exe",
-    "-DCMAKE_CXX_COMPILER=$LLVM0/bin/clang++.exe",
-    '-DCMAKE_C_COMPILER_TARGET=x86_64-pc-windows-msvc',
-    '-DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-windows-msvc',
-    '-DCMAKE_C_FLAGS=-O3 -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS',
-    '-DCMAKE_CXX_FLAGS=-O3 -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS',
-    "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static",
-    "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -fms-runtime-lib=static"
-)
-Invoke-CMakeBuild 'stage1' $s1Dir $stage1Flags $finalTools "$LLVM0/bin"
-Copy-ToolchainExtras $s1Dir $s1Inst
-if (!$KeepStages) { Remove-Item -Recurse -Force -ErrorAction Ignore $s1Dir }
 $s1Bin = "${s1Inst}/bin"
+if ($Phase -eq 'final') {
+    $s1Inst = (Resolve-Path $Stage1Dir -ErrorAction Stop).Path.Replace('\', '/').TrimEnd('/')
+    $s1Bin = "${s1Inst}/bin"
+    foreach ($tool in @('clang.exe', 'clang++.exe', 'lld-link.exe', 'llvm-profdata.exe')) {
+        if (!(Test-Path "${s1Bin}/${tool}")) { throw "Stage 1 toolchain missing ${tool}: ${s1Bin}" }
+    }
+    loginf i "Using Stage 1 toolchain from $s1Inst"
+} else {
+    $stage1Flags = @(
+        "-DCMAKE_C_COMPILER=$LLVM0/bin/clang.exe",
+        "-DCMAKE_CXX_COMPILER=$LLVM0/bin/clang++.exe",
+        '-DCMAKE_C_COMPILER_TARGET=x86_64-pc-windows-msvc',
+        '-DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-windows-msvc',
+        '-DCMAKE_C_FLAGS=-O3 -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS',
+        '-DCMAKE_CXX_FLAGS=-O3 -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS',
+        "-DCMAKE_EXE_LINKER_FLAGS=-L${PREFIX}/lib -fuse-ld=lld -fms-runtime-lib=static",
+        "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -fms-runtime-lib=static"
+    )
+    Invoke-CMakeBuild 'stage1' $s1Dir $stage1Flags $finalTools "$LLVM0/bin"
+    Copy-ToolchainExtras $s1Dir $s1Inst
+    if (!$KeepStages) { Remove-Item -Recurse -Force -ErrorAction Ignore $s1Dir }
+    Build-CompilerRT $s1Bin $s1Bin 'stage1'
+    if ($Phase -eq 'bootstrap') {
+        $stateDir = "${Root}/pgo-state"
+        if (Test-Path $stateDir) { Remove-Item -Recurse -Force $stateDir }
+        New-Item -ItemType Directory -Force $stateDir | Out-Null
+        Copy-Item -Recurse -Force $s1Inst "${stateDir}/out-stage1"
+    }
+}
 $env:PATH = "${s1Bin};${OPT}/cmake/bin;${OPT}/ninja;${OPT}/python;${OPT}/nasm;${PREFIX}/bin;$basePath"
 $commonProf = @(
     "-DCMAKE_C_COMPILER=${s1Bin}/clang.exe",
@@ -283,9 +309,15 @@ $commonProf = @(
     '-DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-windows-msvc',
     "-DLLVM_NATIVE_TOOL_DIR=${s1Bin}"
 )
-Build-CompilerRT $s1Bin $s1Bin 'stage1'
 $profdataExe = "${s1Bin}/llvm-profdata.exe"
+$profData = "${WorkDir}/llvm.profdata"
+if ($Phase -eq 'final') {
+    if (!(Test-Path $ProfileFile)) { throw "PGO profile not found: $ProfileFile" }
+    $profData = (Resolve-Path $ProfileFile -ErrorAction Stop).Path.Replace('\', '/')
+    loginf i "Using merged PGO profile $profData ($((Get-Item $profData).Length) bytes)"
+}
 
+if ($Phase -ne 'final') {
 # Stage 2: IR-instrumented compiler built by stage-1 clang
 $s2Dir = "${WorkDir}/stage2-instrumented"
 $profDir = "${WorkDir}/profiles"
@@ -305,8 +337,6 @@ $s2Inst = "${WorkDir}/out-stage2"
 Copy-ToolchainExtras $s2Dir "${s2Inst}"
 Build-CompilerRT "${s2Inst}/bin" "${s2Inst}/bin" 'stage2'
 if (!$KeepStages) { Remove-Item -Recurse -Force -ErrorAction Ignore $s2Dir }
-
-$profData = "${WorkDir}/llvm.profdata"
 
 if (Test-Path $profDir) { Remove-Item -Recurse -Force $profDir }
 New-Item -ItemType Directory -Force $profDir | Out-Null
@@ -355,8 +385,17 @@ $profList = "${WorkDir}/profraw.list"
 if ($LASTEXITCODE) { throw "llvm-profdata merge failed ($LASTEXITCODE)" }
 log "Merged profile size: $((Get-Item $profData).Length) bytes"
 
+if ($Phase -eq 'bootstrap') {
+    Copy-Item -Force $profData "${stateDir}/llvm.profdata"
+    if (!(Test-Path "${stateDir}/llvm.profdata")) { throw 'failed to stage merged PGO profile' }
+}
 if (!$KeepStages) {
     Remove-Item -Recurse -Force -ErrorAction Ignore $s2Inst, $trainRoot, $trainLlvm, $profDir, $profList
+}
+if ($Phase -eq 'bootstrap') {
+    loginf g "Training state staged in $stateDir"
+    exit 0
+}
 }
 
 # Stage 3: final PGO-optimized compiler
@@ -446,9 +485,14 @@ if (!$SkipPackage) {
 }
 
 if (!$KeepStages) {
-    foreach ($d in @($s1Dir, $s1Inst, $s2Dir, $s2Inst, $trainRoot, $s3Dir, $trainLlvm, $profDir)) {
-        Remove-Item -Recurse -Force -ErrorAction Ignore $d
+    $cleanup = @($s3Dir)
+    if ($Phase -eq 'final') {
+        $cleanup += @($s1Inst)
     }
+    if ($Phase -ne 'final') {
+        $cleanup += @($s1Dir, $s1Inst, $s2Dir, $s2Inst, $trainRoot, $trainLlvm, $profDir)
+    }
+    foreach ($d in $cleanup) { Remove-Item -Recurse -Force -ErrorAction Ignore $d }
 }
 
 if ($env:GITHUB_OUTPUT) {
