@@ -221,11 +221,12 @@ function Copy-ToolchainExtras($buildDir, $toDir) {
     }
 }
 
-$script:crtSharedLib = "${WorkDir}/crt-shared-out/lib/windows"
-function Build-CompilerRT($compilerBin) {
-    $crtBuild = "${WorkDir}/crt-shared-build"
-    $crtOut = "${WorkDir}/crt-shared-out"
-    loginf b "Building compiler-rt builtins and profile runtime once with $compilerBin/clang.exe"
+function Build-CompilerRT($compilerBin, $targetBin, $name) {
+    $crtBuild = "${WorkDir}/crt-$name-build"
+    $crtOut = "${WorkDir}/crt-$name-out"
+    if (Test-Path $crtBuild) { Remove-Item -Recurse -Force $crtBuild }
+    if (Test-Path $crtOut) { Remove-Item -Recurse -Force $crtOut }
+    loginf b "Building compiler-rt builtins and profile runtime for $name with $compilerBin/clang.exe"
     & $cmakeExe -G Ninja -S "${srcDir}/compiler-rt" -B $crtBuild `
         -DCMAKE_BUILD_TYPE=Release `
         "-DCMAKE_C_COMPILER=${compilerBin}/clang.exe" "-DCMAKE_CXX_COMPILER=${compilerBin}/clang++.exe" `
@@ -240,23 +241,21 @@ function Build-CompilerRT($compilerBin) {
         '-DCOMPILER_RT_BUILD_SANITIZERS=OFF' '-DCOMPILER_RT_BUILD_XRAY=OFF' `
         '-DCOMPILER_RT_BUILD_LIBFUZZER=OFF' '-DCOMPILER_RT_BUILD_MEMPROF=OFF' `
         '-DCOMPILER_RT_BUILD_ORC=OFF' '-DCOMPILER_RT_BUILD_GWP_ASAN=OFF' '-DCOMPILER_RT_BUILD_CTX_PROFILE=OFF' `
-        > "${WorkDir}/configure-crt.log" 2>&1
-    if ($LASTEXITCODE) { Get-Content "${WorkDir}/configure-crt.log" -Tail 30 | ForEach-Object { Write-Host $_ }; throw 'compiler-rt cmake configure failed' }
-    & $cmakeExe --build $crtBuild --parallel $Jobs > "${WorkDir}/build-crt.log" 2>&1
-    if ($LASTEXITCODE) { Get-Content "${WorkDir}/build-crt.log" -Tail 30 | ForEach-Object { Write-Host $_ }; throw 'compiler-rt build failed' }
-    & $cmakeExe --install $crtBuild >> "${WorkDir}/build-crt.log" 2>&1
-    if ($LASTEXITCODE -or !(Test-Path "$script:crtSharedLib/clang_rt.builtins-x86_64.lib") -or !(Test-Path "$script:crtSharedLib/clang_rt.profile-x86_64.lib")) { throw 'compiler-rt install failed' }
-    if (!$KeepStages) { Remove-Item -Recurse -Force -ErrorAction Ignore $crtBuild }
-}
-
-function Install-CompilerRT($targetBin) {
+        > "${WorkDir}/configure-crt-$name.log" 2>&1
+    if ($LASTEXITCODE) { Get-Content "${WorkDir}/configure-crt-$name.log" -Tail 30 | ForEach-Object { Write-Host $_ }; throw "[$name] compiler-rt cmake configure failed" }
+    & $cmakeExe --build $crtBuild --parallel $Jobs > "${WorkDir}/build-crt-$name.log" 2>&1
+    if ($LASTEXITCODE) { Get-Content "${WorkDir}/build-crt-$name.log" -Tail 30 | ForEach-Object { Write-Host $_ }; throw "[$name] compiler-rt build failed" }
+    & $cmakeExe --install $crtBuild >> "${WorkDir}/build-crt-$name.log" 2>&1
+    $crtLib = "${crtOut}/lib/windows"
+    if ($LASTEXITCODE -or !(Test-Path "$crtLib/clang_rt.builtins-x86_64.lib") -or !(Test-Path "$crtLib/clang_rt.profile-x86_64.lib")) { throw "[$name] compiler-rt install failed" }
     $instRoot = Split-Path $targetBin -Parent
     $rtDir = (Get-ChildItem "${instRoot}/lib/clang" -Directory | Sort-Object Name -Descending | Select-Object -First 1).FullName
     foreach ($sub in 'lib/windows', 'lib/x86_64-pc-windows-msvc') { New-Item -ItemType Directory -Force "${rtDir}/${sub}" | Out-Null }
-    Copy-Item -Force "$script:crtSharedLib/clang_rt.builtins-x86_64.lib" "${rtDir}/lib/windows/clang_rt.builtins-x86_64.lib"
-    Copy-Item -Force "$script:crtSharedLib/clang_rt.profile-x86_64.lib" "${rtDir}/lib/windows/clang_rt.profile-x86_64.lib"
-    Copy-Item -Force "$script:crtSharedLib/clang_rt.builtins-x86_64.lib" "${rtDir}/lib/x86_64-pc-windows-msvc/clang_rt.builtins.lib"
-    Copy-Item -Force "$script:crtSharedLib/clang_rt.profile-x86_64.lib" "${rtDir}/lib/x86_64-pc-windows-msvc/clang_rt.profile.lib"
+    Copy-Item -Force "$crtLib/clang_rt.builtins-x86_64.lib" "${rtDir}/lib/windows/clang_rt.builtins-x86_64.lib"
+    Copy-Item -Force "$crtLib/clang_rt.profile-x86_64.lib" "${rtDir}/lib/windows/clang_rt.profile-x86_64.lib"
+    Copy-Item -Force "$crtLib/clang_rt.builtins-x86_64.lib" "${rtDir}/lib/x86_64-pc-windows-msvc/clang_rt.builtins.lib"
+    Copy-Item -Force "$crtLib/clang_rt.profile-x86_64.lib" "${rtDir}/lib/x86_64-pc-windows-msvc/clang_rt.profile.lib"
+    if (!$KeepStages) { Remove-Item -Recurse -Force -ErrorAction Ignore $crtBuild, $crtOut }
 }
 
 # Stage 1: bootstrap release compiler built by the stage-0 host clang
@@ -284,13 +283,13 @@ $commonProf = @(
     '-DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-windows-msvc',
     "-DLLVM_NATIVE_TOOL_DIR=${s1Bin}"
 )
-Build-CompilerRT $s1Bin
-Install-CompilerRT $s1Bin
+Build-CompilerRT $s1Bin $s1Bin 'stage1'
 $profdataExe = "${s1Bin}/llvm-profdata.exe"
 
 # Stage 2: IR-instrumented compiler built by stage-1 clang
 $s2Dir = "${WorkDir}/stage2-instrumented"
 $profDir = "${WorkDir}/profiles"
+New-Item -ItemType Directory -Force $profDir | Out-Null
 $stage2Flags = $commonProf + @(
     '-DLLVM_BUILD_INSTRUMENTED=IR',
     "-DLLVM_PROFILE_DATA_DIR=$profDir",
@@ -304,7 +303,7 @@ Invoke-CMakeBuild 'stage2' $s2Dir $stage2Flags $finalTools $s1Bin
 
 $s2Inst = "${WorkDir}/out-stage2"
 Copy-ToolchainExtras $s2Dir "${s2Inst}"
-Install-CompilerRT "${s2Inst}/bin"
+Build-CompilerRT "${s2Inst}/bin" "${s2Inst}/bin" 'stage2'
 if (!$KeepStages) { Remove-Item -Recurse -Force -ErrorAction Ignore $s2Dir }
 
 $profData = "${WorkDir}/llvm.profdata"
@@ -374,7 +373,7 @@ Invoke-CMakeBuild 'stage3' $s3Dir $stage3Flags $finalTools $s1Bin
 
 $s3Inst = "${WorkDir}/out-stage3"
 Copy-ToolchainExtras $s3Dir "${s3Inst}"
-Install-CompilerRT "${s3Inst}/bin"
+Build-CompilerRT "${s3Inst}/bin" "${s3Inst}/bin" 'stage3'
 if (!$KeepStages) { Remove-Item -Recurse -Force -ErrorAction Ignore $s3Dir, $s1Inst }
 
 # Validate final PGO compiler
@@ -447,7 +446,7 @@ if (!$SkipPackage) {
 }
 
 if (!$KeepStages) {
-    foreach ($d in @($s1Dir, $s1Inst, $s2Dir, $s2Inst, $trainRoot, $s3Dir, $trainLlvm, $profDir, "${WorkDir}/crt-shared-out")) {
+    foreach ($d in @($s1Dir, $s1Inst, $s2Dir, $s2Inst, $trainRoot, $s3Dir, $trainLlvm, $profDir)) {
         Remove-Item -Recurse -Force -ErrorAction Ignore $d
     }
 }
