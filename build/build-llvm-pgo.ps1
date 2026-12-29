@@ -4,7 +4,7 @@ param(
     [string]$Root = '',
     [string]$WorkDir = '',
     [int]$Jobs = 0,
-    [string]$Targets = 'Native',
+    [string]$Targets = 'Native;NVPTX',
     [string]$Projects = 'clang;lld',
     [string]$TrainOnly = '',
     [switch]$KeepStages,

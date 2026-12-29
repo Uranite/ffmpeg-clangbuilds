@@ -118,7 +118,7 @@ jobs:
         env:
           BUILD_VER: ${{ needs.check-update.outputs.version }}
         run: |
-          pwsh -NoProfile -ExecutionPolicy Bypass -File './build/build-llvm-pgo.ps1' -Version $env:BUILD_VER -WorkDir 'C:/llvm-pgo-work' -Jobs 4 -Targets Native
+          pwsh -NoProfile -ExecutionPolicy Bypass -File './build/build-llvm-pgo.ps1' -Version $env:BUILD_VER -WorkDir 'C:/llvm-pgo-work' -Jobs 4 -Targets 'Native;NVPTX'
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - name: Upload PGO LLVM archives
