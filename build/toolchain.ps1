@@ -231,7 +231,7 @@ function install_deps {
         }
     }
 
-    if (!(find_perl)) {
+    if (!(Test-Path "${OPT}/perl/perl/bin/perl.exe")) {
         stage perl {
             $rel = curl -fsSL https://api.github.com/repos/StrawberryPerl/Perl-Dist-Strawberry/releases/latest | ConvertFrom-Json
             $asset = $rel.assets | Where-Object name -like 'strawberry-perl-*-64bit-portable.zip' | Select-Object -First 1
