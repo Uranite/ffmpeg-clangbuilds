@@ -174,17 +174,17 @@ Before packaging, builds run two checks:
 | Schedule (weekly on Sundays at 04:37 UTC) | `gpl` on FFmpeg `master` |
 | Manual (`workflow_dispatch`) | Any variant (`gpl`, `gpl-shared`, `lgpl`, `lgpl-shared`, `nonfree`, `nonfree-shared`), branch/tag (`master`, `release/9.1`, `n9.1`, etc.), with a `release` toggle (default on, publishes only when `branch` is `master` to `autobuild-...-manual` and never touches floating `latest`), plus `enable`/`disable` library lists |
 
-Before compiling, `build.yml` checks for a `llvm-pgo-latest` release in this repository and passes it to `build.ps1 --llvm <dir>` if available, falling back to the official LLVM release otherwise.
+Before compiling, `build.yml` checks for the newest published `llvm-pgo-<version>` release in this repository and passes it to `build.ps1 --llvm <dir>` if available, falling back to the official LLVM release otherwise.
 
 After verification and smoke tests pass, `package_ffmpeg` writes a `.7z` archive, a `*.manifest.json` (pinned commits of all dependencies, FFmpeg commit, and Clang version), and `checksums.sha256` into `<root>/artifacts/` (`.build/artifacts/` by default). It creates the `.7z` using the standalone 64-bit `7za.exe` extracted from `ip7z/7zip` releases into `<root>/opt/tools-bin/` so packaging never depends on system packages. Every successful run uploads workflow artifacts. Scheduled runs publish to a dated `autobuild-*` release and update the floating `latest` release. Manual runs publish to `autobuild-*-manual` only when `branch` is `master` (other branches produce workflow artifacts only), without touching `latest`.
 
 ### PGO LLVM Toolchain (`.github/workflows/build-llvm-pgo.yml`)
 
-Checks weekly (Mondays at 03:23 UTC) for a new LLVM release (including pre-releases) and rebuilds only when the version differs from the `llvm-pgo-latest` manifest (or when manually dispatched with `force=true`). Rebuilds run an IR PGO pipeline via `build/build-llvm-pgo.ps1` (targeting `Native`/`X86` plus `NVPTX` for CUDA device compilation, linked against MSVC `/MT` with `CLANG_DEFAULT_LINKER=lld` and portable generic x86-64 `zlib`/`zstd`). The workflow splits Stage 1/2, training, and final Stage 3 into separate jobs, passing the Stage 1/2 toolchains and merged profile as artifacts:
+Checks weekly (Mondays at 03:23 UTC) for a new LLVM release (including pre-releases) and rebuilds only when that versioned `llvm-pgo-<version>` release is not yet published (or when manually dispatched with `force=true`). Rebuilds run an IR PGO pipeline via `build/build-llvm-pgo.ps1` (targeting `Native`/`X86` plus `NVPTX` for CUDA device compilation, linked against MSVC `/MT` with `CLANG_DEFAULT_LINKER=lld` and portable generic x86-64 `zlib`/`zstd`). The workflow splits Stage 1/2, training, and final Stage 3 into separate jobs, passing the Stage 1/2 toolchains and merged profile as artifacts:
 
 1. Bootstraps a stage-1 `clang` + `lld` from source using the downloaded stage-0 `clang` as the host compiler.
 2. Builds an IR-instrumented (`-DLLVM_BUILD_INSTRUMENTED=IR`) `clang` + `lld` toolchain and trains it on an isolated native FFmpeg build with all default dependencies, built at `-O3` with full LTO (an optional `-TrainOnly <list>` narrows the training set) using an `%8m` profile merge pool, then merges `.profraw` files with `llvm-profdata merge --sparse --input-files`.
-3. Rebuilds LLVM with `-DLLVM_PROFDATA_FILE`, smoke-tests the resulting compiler, cleans up intermediate stages incrementally to keep disk usage low, and publishes `llvm-pgo-<version>` and floating `llvm-pgo-latest`.
+3. Rebuilds LLVM with `-DLLVM_PROFDATA_FILE`, smoke-tests the resulting compiler, cleans up intermediate stages incrementally to keep disk usage low, and publishes `llvm-pgo-<version>`.
 
 ### SVT-AV1-Tritium Auto-Updater
 

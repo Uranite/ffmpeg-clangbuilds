@@ -116,7 +116,14 @@ jobs:
         run: |
           $pgoDir = '.build/pgo-llvm'
           New-Item -ItemType Directory -Force $pgoDir | Out-Null
-          gh release download llvm-pgo-latest -p 'llvm-pgo-*-win64.7z' -D $pgoDir 2>$null
+          $pgoTag = ''
+          try {
+            $pgoTag = gh release list --repo "${{ github.repository }}" --limit 100 --json tagName,isDraft,isPrerelease,publishedAt --jq '[.[] | select(.isDraft == false and .isPrerelease == false and (.tagName | test("^llvm-pgo-[0-9]")))] | sort_by(.publishedAt) | reverse | .[0].tagName' 2>$null
+          } catch {}
+          if ($pgoTag) {
+            Write-Host "Using PGO LLVM release: $pgoTag"
+            gh release download $pgoTag -p 'llvm-pgo-*-win64.7z' -D $pgoDir 2>$null
+          }
           $archive = Get-ChildItem $pgoDir -Filter 'llvm-pgo-*-win64.7z' -File -ErrorAction Ignore | Select-Object -First 1
           $sevenZip = (Get-Command 7z -ErrorAction Ignore)?.Source
           if (!$sevenZip -and (Test-Path 'C:\Program Files\7-Zip\7z.exe')) { $sevenZip = 'C:\Program Files\7-Zip\7z.exe' }

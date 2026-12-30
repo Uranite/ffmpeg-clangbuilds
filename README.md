@@ -63,9 +63,9 @@ The build uses LLVM's `clang`, `lld-link`, and binutils with a minimal isolated 
 
 ## Building LLVM with PGO
 
-`.github/workflows/build-llvm-pgo.yml` builds an IR profile-guided optimized LLVM toolchain (`clang` + `lld`, linked against MSVC `/MT`) via [`build/build-llvm-pgo.ps1`](build/build-llvm-pgo.ps1) whenever a new LLVM release is published, and publishes it under `llvm-pgo-<version>` and `llvm-pgo-latest`.
+`.github/workflows/build-llvm-pgo.yml` builds an IR profile-guided optimized LLVM toolchain (`clang` + `lld`, linked against MSVC `/MT`) via [`build/build-llvm-pgo.ps1`](build/build-llvm-pgo.ps1) whenever a new LLVM release is published, and publishes it under `llvm-pgo-<version>`.
 
-The FFmpeg build workflow automatically downloads and uses `llvm-pgo-latest` when available (falling back to official LLVM otherwise). To use a PGO toolchain locally, extract its archive and pass `--llvm <extracted-folder>` to `build.ps1`. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#pgo-llvm-toolchain-githubworkflowsbuild-llvm-pgoyml) for pipeline details.
+The FFmpeg build workflow automatically downloads and uses the latest `llvm-pgo-<version>` release when available (falling back to official LLVM otherwise). To use a PGO toolchain locally, extract its archive and pass `--llvm <extracted-folder>` to `build.ps1`. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#pgo-llvm-toolchain-githubworkflowsbuild-llvm-pgoyml) for pipeline details.
 
 ## Acknowledgments
 
