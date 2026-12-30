@@ -244,7 +244,7 @@ jobs:
           DATE="$(date -u +'%Y-%m-%d %H:%M UTC')"
           TAG="autobuild-$(date -u +'%Y-%m-%d-%H%M')"
           cd .build/artifacts
-          gh release create "$TAG" --target "${GITHUB_SHA}" --title "FFmpeg Windows build $DATE ($TAG)" --notes-file ../notes.md *.7z checksums.sha256 *.manifest.json
+          gh release create "$TAG" --target "${GITHUB_SHA}" --title "FFmpeg Windows build $DATE" --notes-file ../notes.md *.7z checksums.sha256 *.manifest.json
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
 
       - name: Update floating latest release (scheduled full builds only)
