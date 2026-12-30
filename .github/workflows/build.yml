@@ -242,11 +242,7 @@ jobs:
         run: |
           set -euo pipefail
           DATE="$(date -u +'%Y-%m-%d %H:%M UTC')"
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            TAG="autobuild-$(date -u +'%Y-%m-%d-%H%M')-manual"
-          else
-            TAG="autobuild-$(date -u +'%Y-%m-%d-%H%M')"
-          fi
+          TAG="autobuild-$(date -u +'%Y-%m-%d-%H%M')"
           cd .build/artifacts
           gh release create "$TAG" --target "${GITHUB_SHA}" --title "FFmpeg Windows build $DATE ($TAG)" --notes-file ../notes.md *.7z checksums.sha256 *.manifest.json
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
