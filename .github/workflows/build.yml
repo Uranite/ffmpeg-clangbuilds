@@ -196,8 +196,6 @@ jobs:
           sha256sum *.7z > checksums.sha256
 
           {
-            echo "Extract the \`.7z\` archive and run \`ffmpeg\`, \`ffprobe\`, or \`ffplay\` from \`bin/\`."
-            echo
             echo "| Archive | Variant | FFmpeg | SVT-AV1-Tritium | LLVM |"
             echo "|---|---|---|---|---|"
             for m in *.manifest.json; do
