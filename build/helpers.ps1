@@ -11,7 +11,7 @@ function shq($s) {
 function shrn($text) {
     $null = New-Item -ItemType Directory -Force "${ROOT}/tmp"
     $f = Join-Path "${ROOT}/tmp" "cmd_${PID}_$([guid]::NewGuid().ToString('N').Substring(0,8)).sh"
-    [IO.File]::WriteAllText($f, "unset MSYS2_ARG_CONV_EXCL`n" + $text.Replace("`r", "") + "`n", [Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText($f, $text.Replace("`r", "") + "`n", [Text.UTF8Encoding]::new($false))
     try {
         & "${MSYS}/usr/bin/bash.exe" --noprofile --norc (posix_path $f)
         if ($LASTEXITCODE) { throw "posix command failed ($LASTEXITCODE): $f" }
