@@ -17,6 +17,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: build-llvm-pgo
@@ -284,3 +285,10 @@ jobs:
             fi
           done
           exit 1
+
+      - name: Trigger FFmpeg build release
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.release == true || inputs.release == 'true' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run build.yml --ref master -F release=true
