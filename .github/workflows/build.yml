@@ -69,9 +69,9 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$EVENT" == "workflow_dispatch" && -n "$IN_VARIANT" ]]; then
-            mat=$(jq -cn --arg v "$IN_VARIANT" --arg b "${IN_BRANCH:-master}" '[{variant:$v, branch:$b}]')
+            mat=$(jq -cn --arg v "$IN_VARIANT" --arg b "${IN_BRANCH:-master}" '{include:[{variant:$v, branch:$b}]}')
           else
-            mat='[{"variant":"gpl","branch":"master"}]'
+            mat='{"include":[{"variant":"gpl","branch":"master"}]}'
           fi
           echo "matrix=$mat" >> "$GITHUB_OUTPUT"
 
