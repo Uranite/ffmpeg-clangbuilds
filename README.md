@@ -2,7 +2,7 @@
 
 Native Windows x64 builds of FFmpeg compiled with Clang on Windows, rather than cross-compiled from Linux or built with MinGW.
 
-Clang delivers faster video encoding and decoding performance than GCC, and targeting native Windows is faster than Clang targeting MinGW. Threading uses native Win32 calls (`w32threads`) instead of going through the `winpthreads` POSIX emulation layer, and binaries link the Microsoft C/C++ runtime statically (`/MT`) instead of MinGW's CRT and `libstdc++`.
+Clang delivers faster video encoding and decoding performance than GCC, and targeting native Windows is faster than Clang targeting MinGW. To be honest, there is a way to fix this and make Clang MinGW as fast as native Windows. But I still don't like MinGW/MSYS2, it's just another layer of abstraction we don't need in 2026.
 
 ## Releases & Variants
 
