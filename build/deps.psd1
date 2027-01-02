@@ -30,7 +30,7 @@
 
     dav1d         = @{ Repo = 'https://code.videolan.org/videolan/dav1d.git'; Commit = 'fea5342874fecce9020b0580073962b1e4999b15' }
     vmaf          = @{ Repo = 'https://github.com/Netflix/vmaf.git'; Commit = '159f2da61118d3b9f20f0ae39cf6bfa7a6057a82' }
-    svtav1        = @{ Repo = 'https://github.com/Uranite/svt-av1-tritium.git'; Commit = '8612b55f99db3ff12b9cacace33c4d4cfbf5ee6c' }
+    svtav1        = @{ Repo = 'https://github.com/Uranite/svt-av1-tritium.git'; Commit = '62a65ac8ecd3b7884c2230eb6e5c445c795d7876' }
     davs2         = @{ Repo = 'https://github.com/pkuvcl/davs2.git'; Commit = 'b41cf117452e2d73d827f02d3e30aa20f1c721ac' }
     xavs2         = @{ Repo = 'https://github.com/pkuvcl/xavs2.git'; Commit = 'eae1e8b9d12468059bdd7dee893508e470fa83d8' }
     uavs3d        = @{ Repo = 'https://github.com/uavs3/uavs3d.git'; Commit = '0e20d2c291853f196c68922a264bcd8471d75b68' }
